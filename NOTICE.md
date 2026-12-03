@@ -1,0 +1,35 @@
+# 来源与许可声明
+
+BA-Replay 的代码采用 MIT 许可（见 [LICENSE](LICENSE)）。下面列出的游戏素材和数据不在 MIT 许可范围内。
+
+## 《Broken Arrow》游戏素材与数据
+
+以下内容取自游戏《Broken Arrow》的文件，权利归原权利人所有，不属于本项目的 MIT 许可范围：
+
+| 路径 | 内容 | 来源 |
+|---|---|---|
+| `public/maps/*/minimap.jpg` | 地图底图 | 游戏的小地图资源 |
+| `public/maps/*/terrain-heights.bin`、`terrain-classes.png`、`terrain-classes.json` | 地形高度网格与地表分类 | 由游戏地形数据烘焙 |
+| `public/maps/airbase/terrain.glb` | Airbase 的低多边形地形、建筑与地物 | 由游戏场景导出并简化 |
+| `public/maps/*/map.json` | 地图范围、目标区轮廓与开局布局 | 游戏的地图数据 |
+| `src/import/tables.json` | 单位的类型、角色、兵种、载员与英文名；弹药的弹道、速度、杀伤半径与英文名 | BA-Units 整理的游戏数据表 |
+| `src/import/variants.json` | 单位改型选项与改型名称 | BA-Units 整理的游戏数据表（Units、Modifications、Options） |
+
+地图资源由 BAX 的 `tools/replay-maps/`（`export_terrain.py`、`pack_maps.py`）生成，数据表由 BAX 的 `scripts/import-replay-tables.mjs`、`scripts/import-unit-variants.mjs` 生成，再用本仓库的 `scripts/sync-from-bax.mjs` 复制过来。
+
+## BAX
+
+`src/replay/`（`unit-class.ts` 除外）复制自 BAX 的回放渲染器。`src/import/` 是 BAX 的 `crates/bax-engine/src/replay_scene.rs` 与 `variants.rs` 的 TypeScript 移植。BAX 采用 MIT 许可，版权声明为 `Copyright (c) 2026 BAX contributors`，许可条款与本项目的 LICENSE 相同。
+
+## BriefingAtlas-Replay 设计预览
+
+回放渲染器的几处写法（轨迹截面、开火星芒与击毁圆环、目标区亮边）和回放格式 1 的记录解码，最早来自作者自己的回放设计稿 BriefingAtlas-Replay（未公开）。BAX 在移植时已改写，并在其 NOTICE.md 中登记。
+
+## 第三方依赖
+
+| 包 | 许可 |
+|---|---|
+| [three](https://github.com/mrdoob/three.js) | MIT |
+| [fflate](https://github.com/101arrowz/fflate) | MIT |
+
+开发依赖（TypeScript、Vite、Vitest 及其依赖）不随页面分发，许可见各包。

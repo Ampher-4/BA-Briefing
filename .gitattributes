@@ -1,0 +1,17 @@
+# 仓库内统一 LF
+* text=auto eol=lf
+
+# 二进制：地图底图、高度网格、三维地形
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.bin binary
+*.glb binary
+
+# 锁文件与从 BAX 同步的数据不参与逐行审阅
+package-lock.json linguist-generated=true -diff
+/public/maps/** linguist-generated=true
+/src/import/tables.json linguist-generated=true -diff
+/src/import/variants.json linguist-generated=true -diff

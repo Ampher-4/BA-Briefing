@@ -1,0 +1,54 @@
+# BA Replay
+
+在浏览器里播放《Broken Arrow》（断箭）的对局回放：单位轨迹、开火与弹道、击毁、目标区争夺，带时间轴、三种机位和观察者视角切换。
+
+**在线使用：** <https://johnjinhm.github.io/BA-Replay/>
+
+回放文件只在浏览器里解析，不会上传到任何服务器。
+
+## 使用
+
+1. 在游戏里下载或观看一场对局的回放。游戏会把它存到
+
+   ```text
+   %USERPROFILE%\AppData\LocalLow\SteelBalalaikaStudio\BrokenArrow\Downloads\Replays
+   ```
+
+   文件名形如 `ru_fight_<比赛编号>.replay.zip`。
+2. 打开页面，在右侧栏的「导入战报」里选择这个文件，或者直接把文件拖进页面。
+3. 在「视角」里选一名玩家：他的单位显示为蓝色，队友绿色，对手红橙色。
+
+| 操作 | 方式 |
+|---|---|
+| 旋转视角 | 左键拖动 |
+| 平移视野 | 中键拖动（右键或 Shift + 左键也可以） |
+| 缩放 | 滚轮 |
+| 查看单位 | 点选；悬停显示名称 |
+| 播放、暂停 | 空格，或时间轴左侧的按钮 |
+| 前后五秒 | ← → |
+| 倍速 | 时间轴上的倍速按钮，0.5× 到 32× |
+
+目前支持游戏 1.3.0 的回放格式 1。22 张地图带底图和地形高度，Airbase 另有建筑和地物的三维模型；不在地图包里的地图会退回平地显示。
+
+## 开发
+
+需要 Node.js 22.12 或更新的版本。
+
+```powershell
+npm ci
+npm run dev         # 本地开发服务器
+npm test            # 单元测试（vitest）
+npm run typecheck   # 类型检查
+npm run build       # 输出到 dist/
+npm run preview     # 预览 dist/
+```
+
+仓库结构和数据流见 [docs/architecture.md](docs/architecture.md)，部署见 [docs/deployment.md](docs/deployment.md)，协作约定见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
+渲染器（`src/replay/`）、地图资源（`public/maps/`）和单位表（`src/import/*.json`）在 [BAX](https://github.com/JohnJinHM/BAX) 里维护，用 `npm run sync` 同步过来，不在本仓库里直接改。
+
+## 许可
+
+代码采用 MIT 许可，见 [LICENSE](LICENSE)。地图底图、地形与单位数据取自游戏文件，权利归原权利人所有，不在 MIT 许可范围内，详见 [NOTICE.md](NOTICE.md)。
+
+本项目是玩家自制的非官方工具，与 Steel Balalaika 及发行商无关。

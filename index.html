@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="在浏览器里播放《Broken Arrow》的对局回放：单位轨迹、开火、击毁与目标区争夺。回放文件只在本机解析。" />
+    <title>BA Replay · 对局回放</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <header class="bar">
+      <div class="brand"><span class="mark" aria-hidden="true"></span>BA Replay<span class="sep" aria-hidden="true"></span><span>《Broken Arrow》对局回放</span></div>
+      <label class="theme">主题 <select id="theme"></select></label>
+      <a class="repo" href="https://github.com/JohnJinHM/BA-Replay" target="_blank" rel="noreferrer">GitHub</a>
+    </header>
+
+    <main>
+      <section id="viewer" aria-label="回放"></section>
+
+      <aside class="panel">
+        <section aria-labelledby="import-title">
+          <h2 id="import-title">导入战报</h2>
+          <label class="drop" id="drop">
+            <input type="file" id="file" accept=".zip,application/zip" />
+            <strong>选择回放文件</strong>
+            <span>或把文件拖进页面</span>
+          </label>
+          <p class="note">游戏下载的回放在：</p>
+          <code class="path">%USERPROFILE%\AppData\LocalLow\SteelBalalaikaStudio\BrokenArrow\Downloads\Replays</code>
+          <p class="note">文件名形如 <code>ru_fight_&lt;比赛编号&gt;.replay.zip</code>。文件只在浏览器里解析，不会上传。</p>
+          <p class="import-status" id="import-status" role="status"></p>
+        </section>
+
+        <section id="match-card" hidden aria-labelledby="match-title">
+          <h2 id="match-title">对局</h2>
+          <dl id="match-info"></dl>
+          <label class="row">视角
+            <select id="observer"></select>
+          </label>
+        </section>
+
+        <section aria-labelledby="layers-title">
+          <h2 id="layers-title">图层</h2>
+          <div class="toggles">
+            <label><input type="checkbox" data-layer="pads" checked /> 脚下光斑</label>
+            <label><input type="checkbox" data-layer="trails" checked /> 近期轨迹</label>
+            <label><input type="checkbox" data-layer="shots" checked /> 射弹与开火</label>
+            <label><input type="checkbox" data-layer="focus" /> 聚焦选中单位</label>
+          </div>
+        </section>
+
+        <section class="unit-card" aria-labelledby="unit-title">
+          <h2 id="unit-title">选中单位</h2>
+          <p class="empty" id="unit-empty">点选地图上的单位。悬停显示名称。</p>
+          <div id="unit-body" hidden>
+            <strong id="unit-name"></strong>
+            <span id="unit-owner"></span>
+            <dl><dt>兵种</dt><dd id="unit-kind"></dd><dt>实例编号</dt><dd id="unit-id"></dd><dt>状态</dt><dd id="unit-life"></dd></dl>
+          </div>
+        </section>
+
+        <details>
+          <summary>操作</summary>
+          <p>左键拖动旋转，中键、右键或 Shift 拖动平移，滚轮缩放。点选单位查看详情。空格播放暂停，← → 前后五秒。</p>
+        </details>
+
+        <p class="legal">非官方工具，与 Steel Balalaika 无关。地图与单位数据取自游戏文件，权利归原作者所有。</p>
+      </aside>
+    </main>
+
+    <div class="drop-overlay" id="drop-overlay" hidden><p>松开以导入回放</p></div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

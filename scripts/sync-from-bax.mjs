@@ -1,0 +1,37 @@
+// 从 BAX 仓库同步回放渲染器、地图资源和单位表。BA-Replay 的渲染器与 BAX 应用里的是同一份代码，
+// 改动先在 BAX 里做、在应用和预览页里验过，再用这个脚本带过来。
+//   node scripts/sync-from-bax.mjs [BAX 仓库目录]
+import { cp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+
+const bax = path.resolve(process.argv[2] ?? '../BAX');
+const here = path.resolve(import.meta.dirname, '..');
+
+// 渲染器：src/replay 整个目录。BAX 的兵种类型来自 Rust 生成的绑定，这里换成本仓库的 unit-class.ts
+const from = path.join(bax, 'src/replay'), to = path.join(here, 'src/replay');
+for (const file of await readdir(to)) if (file !== 'unit-class.ts') await rm(path.join(to, file));
+let count = 0;
+for (const file of await readdir(from)) {
+  let text = await readFile(path.join(from, file), 'utf8');
+  text = text.replaceAll('from "../shared/bindings/UnitClass"', 'from "./unit-class"');
+  await writeFile(path.join(to, file), text);
+  count++;
+}
+
+// 地图资源：BAX 的 tools/replay-maps/pack_maps.py 生成的 public/replay-maps
+await rm(path.join(here, 'public/maps'), { recursive: true, force: true });
+await cp(path.join(bax, 'public/replay-maps'), path.join(here, 'public/maps'), { recursive: true });
+
+// 单位表与弹药表：BAX 的 scripts/import-replay-tables.mjs 由 BA-Units 生成
+await cp(path.join(bax, 'crates/bax-engine/src/replay-tables.json'), path.join(here, 'src/import/tables.json'));
+
+// 改型目录：BAX 的 scripts/import-unit-variants.mjs 由 BA-Units 生成。这里只要名称，去掉图标和配置
+const variants = JSON.parse(await readFile(path.join(bax, 'crates/bax-engine/src/unit-variants.json'), 'utf8'));
+const slim = {
+  version: variants.version,
+  units: variants.units.map(u => [u.id, u.name]),
+  options: variants.options.map(o => [o.id, o.unit, o.mod, o.order, o.replace, o.name ?? null, o.suffix ?? null]),
+};
+await writeFile(path.join(here, 'src/import/variants.json'), `${JSON.stringify(slim)}\n`);
+
+console.log(`Synced ${count} renderer files, map assets, unit tables and variants from ${bax}.`);

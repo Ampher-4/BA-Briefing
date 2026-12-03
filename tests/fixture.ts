@@ -1,0 +1,130 @@
+// 手工编码的虚构回放：两名玩家、一辆 BMP-3 载着一队步兵、一辆 T-72B，一枚导弹、两次开火、一个目标区易手。
+// 与 BAX 的 crates/bax-engine/src/replay_scene/tests.rs 是同一份对局，两边的期望值应当一致。
+// 名字、编号和地图都是虚构的。
+
+import { strToU8, zipSync } from "fflate";
+
+type Xyz = [number, number, number];
+
+class Bytes {
+  readonly out: number[] = [];
+  varint(v: number) {
+    for (;;) {
+      const b = v % 128;
+      v = Math.floor(v / 128);
+      if (v === 0) { this.out.push(b); return this; }
+      this.out.push(b | 128);
+    }
+  }
+  raw(b: ArrayLike<number>) { for (let i = 0; i < b.length; i++) this.out.push(b[i]); return this; }
+  f32(v: number) { const a = new Uint8Array(4); new DataView(a.buffer).setFloat32(0, v, true); return this.raw(a); }
+  int(n: number, v: number) { return this.varint(n * 8).varint(v); }
+  bytes(n: number, b: ArrayLike<number>) { return this.varint(n * 8 + 2).varint(b.length).raw(b); }
+  float(n: number, v: number) { return this.varint(n * 8 + 5).f32(v); }
+  get data() { return Uint8Array.from(this.out); }
+}
+
+const zigzag = (v: number) => (v >= 0 ? v * 2 : -v * 2 - 1);
+
+function sized(header: number[], body: Uint8Array) {
+  return new Bytes().raw(header).raw([body.length & 255, body.length >> 8]).raw(body).data;
+}
+
+function spawn(key: string, net: number, player: number, descriptor: Uint8Array, xyz: Xyz) {
+  const b = new Bytes().varint(0).varint(key.length).raw(strToU8(key)).varint(zigzag(net)).varint(zigzag(player)).varint(descriptor.length).raw(descriptor);
+  for (const v of xyz) b.f32(v);
+  return sized([0xd2, 0x00], b.data);
+}
+
+const unit = (id: number) => new Bytes().int(1, id).data;
+
+/** 弹药与目标包两层：{3: {1: {3: 弹药, 6: 目标, 5: 目标点}}}。 */
+function shotMessage(ammo: number, target: number | null, point: Xyz | null) {
+  const shot = new Bytes().int(3, ammo);
+  if (target !== null) shot.int(6, target);
+  if (point) shot.bytes(5, new Bytes().float(1, point[0]).float(2, point[1]).float(3, point[2]).data);
+  return new Bytes().bytes(1, shot.data).data;
+}
+
+const missile = (ammo: number, source: number, target: number) => new Bytes().bytes(3, shotMessage(ammo, target, null)).int(4, source).data;
+
+function moves(entries: [number, Xyz][]) {
+  const b = new Bytes().varint(1).varint(1).varint(entries.length);
+  for (const [net, xyz] of entries) {
+    b.varint(zigzag(net)).raw([0b111]);
+    for (const v of xyz) b.f32(v);
+  }
+  return sized([214], b.data);
+}
+
+const remove = (net: number) => sized([0xd4, 0x00], new Bytes().int(1, net).data);
+
+function fire(shooter: number, ammo: number, target: number | null, point: Xyz | null) {
+  const envelope = new Bytes().int(1, 101).bytes(3, shotMessage(ammo, target, point)).data;
+  return sized([0x02, 0x64], new Bytes().varint(zigzag(shooter)).varint(7).varint(envelope.length + 1).raw(envelope).data);
+}
+
+function capture(zone: number, side: number, player: number, taken: boolean) {
+  const update = new Bytes().bytes(1, new Bytes().int(1, zone).int(2, side).data).int(2, taken ? 1 : 0).int(3, player).data;
+  return sized([0x00, 0x51], new Bytes().int(1, 3).bytes(2, update).data);
+}
+
+export const MATCH = 9000002;
+// 开战时刻（Unix 秒）；出生记录比统计里的出生时间晚 2 秒，时钟偏移为 (2000 − 1000 + 2000) / 2 = 1500 毫秒
+const START = 1000;
+const DELAY = 2000;
+const ms = (seconds: number) => seconds * 1000 + DELAY;
+
+export function stream() {
+  const s = new Bytes();
+  const record = (time: number, payload: Uint8Array) => s.bytes(1, new Bytes().int(2, time).bytes(3, payload).data);
+  // 11 号玩家：BMP-3（可载 7 人）和一队摩托化步兵；12 号玩家：T-72B
+  record(ms(10), spawn("Unit", 20, 11, unit(3), [100, 10, 200]));
+  record(ms(10), spawn("Unit", 21, 11, unit(60), [103, 10, 200]));
+  record(ms(12), spawn("Unit", 30, 12, unit(9), [2000, 30, 200]));
+  record(ms(12), spawn("Decal", 99, 12, unit(1), [0, 0, 0]));
+  // 步兵原地不动（心跳），BMP 开出 400 米再停下，步兵在 BMP 旁边出现：下车
+  for (let t = 11; t <= 40; t++) {
+    const bmp = 100 + Math.min(Math.max(t - 15, 0), 20) * 20;
+    record(ms(t), moves([[20, [bmp, 10, 200]], [21, t < 40 ? [103, 10, 200] : [bmp + 3, 10, 205]]]));
+  }
+  // T-72B 发射一枚炮射导弹打 BMP，导弹飞两秒后移除；随后炮击一个地点
+  record(ms(50), spawn("Missile", 40, 12, missile(5, 30, 20), [2000, 33, 200]));
+  record(ms(51), moves([[40, [1250, 25, 200]]]));
+  record(ms(52), remove(40));
+  record(ms(53), fire(30, 1, 20, null));
+  record(ms(54), fire(30, 4, null, [600, 0, 250]));
+  // 未知射手和未知弹药的开火不进场景
+  record(ms(55), fire(77, 1, 20, null));
+  record(ms(55), fire(30, 999_999, 20, null));
+  // 目标区 7：Alpha 占领（两名玩家先后到场），之后被清空
+  record(ms(60), capture(7, 1, 11, true));
+  record(ms(61), capture(7, 1, 12, true));
+  record(ms(90), capture(7, 4, 12, false));
+  return s.data;
+}
+
+export function archive(id = MATCH) {
+  const json = (v: unknown) => strToU8(JSON.stringify(v));
+  const model = {
+    Id: id, ClientVersion: "test-1", Duration: 120, WinnerTeam: 1,
+    Details: {
+      FightStatistic: {
+        StartTime: START, TotalObjectiveZonesCount: 5, Data: {
+          11: { UnitData: { 20: { SpawnTime: START + 10 }, 21: { SpawnTime: START + 10 } } },
+          12: { UnitData: { 30: { SpawnTime: START + 12 } } },
+        },
+      },
+      UnitInfos: [{ UnitId: 3, Options: [471] }, { UnitId: 60 }, { UnitId: 9 }],
+      Units: { 20: { ClientId: 11, InfoIndex: 0 }, 21: { ClientId: 11, InfoIndex: 1 }, 30: { ClientId: 12, InfoIndex: 2 } },
+      UnitDeaths: [{ Time: START + 70, KillerNetId: 30, VictimNetId: 20 }, { Time: START + 65, VictimNetId: 21 }],
+    },
+  };
+  return zipSync({
+    "manifest.json": json({ formatVersion: 1, replayModelPath: "model.json", metadataPath: "meta.json", playersPath: "players.json", streamPath: "stream.bin" }),
+    "model.json": json(model),
+    "meta.json": json({ mapSceneName: "Testland", mapName: "Testland", matchDurationSeconds: 118.04 }),
+    "players.json": json({ players: [{ id: 11, name: "Ash", teamSide: "Alpha" }, { id: 12, name: "Birch", teamSide: "Bravo" }] }),
+    "stream.bin": stream(),
+  });
+}

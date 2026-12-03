@@ -1,0 +1,106 @@
+// 导入回放：用虚构对局检查时钟对齐、轨迹压缩、导弹、开火、搭载、目标区易手，以及坏文件的报错。
+// 期望值与 BAX 的 Rust 实现（crates/bax-engine/src/replay_scene/tests.rs）相同。
+
+import { strToU8, zipSync } from "fflate";
+import { describe, expect, test } from "vitest";
+
+import { readArchive } from "../src/import/archive";
+import { unitClass } from "../src/import/scene";
+import { Reader, sizedPacket } from "../src/import/wire";
+import { archive, MATCH } from "./fixture";
+
+const scene = () => readArchive(archive());
+
+describe("readArchive", () => {
+  test("header, players and clock", () => {
+    const s = scene();
+    expect([s.format, s.match, s.client]).toEqual([1, MATCH, "test-1"]);
+    expect([s.map, s.mapName]).toEqual(["Testland", "Testland"]);
+    expect(s.duration).toBe(118);
+    expect(s.winner).toBe("bravo");
+    expect(s.zoneCount).toBe(5);
+    expect(s.players).toEqual([{ id: 11, name: "Ash", team: "alpha" }, { id: 12, name: "Birch", team: "bravo" }]);
+    // 出生记录与统计里的出生时间差 2 秒，按 1.5 秒对齐：第 10 秒出生的单位落在 10.5 秒
+    expect([s.units[0].id, s.units[0].born]).toEqual([20, 10.5]);
+    expect(s.deaths).toEqual([[65, 0, 21], [70, 30, 20]]);
+  });
+
+  test("units take names, classes and compacted tracks", () => {
+    const s = scene();
+    expect(s.units).toHaveLength(3); // 未知类型的实体不进场景
+    const [bmp, squad, tank] = s.units;
+    expect(bmp.name).toBe("BMP-3M Epokha"); // 按改型选项取名
+    expect([bmp.kind, bmp.type, bmp.foot, bmp.death]).toEqual(["ifv", 4, false, 70]);
+    // 前 5 秒原地不动：心跳采样只留首尾（10.5、15.5 秒）；之后每秒 20 米
+    expect(bmp.track.filter((_, i) => i % 4 === 0).slice(0, 3)).toEqual([10.5, 15.5, 16.5]);
+    expect(bmp.track.slice(4, 8)).toEqual([15.5, 100, 10, -200]); // 场景 z 是 −Unity z
+    expect([squad.kind, squad.foot, squad.type]).toEqual(["infantry", true, 2]);
+    expect([tank.kind, tank.name, tank.track]).toEqual(["tank", "T-72B", [12.5, 2000, 30, -200]]);
+  });
+
+  test("foot units ride the carrier they get out of", () => {
+    const s = scene();
+    // 第 10.5 秒在 BMP 旁边上车，第 40.5 秒在 BMP 停下的地方出现
+    expect(s.units[1].carried).toEqual([[10.5, 40.5, 20]]);
+    expect(s.units[0].carried).toEqual([]);
+  });
+
+  test("missiles, shots and ammo", () => {
+    const s = scene();
+    const [m] = s.missiles;
+    expect([m.id, m.player, m.ammo, m.source, m.target, m.born, m.end]).toEqual([40, 12, 5, 30, 20, 50.5, 52.5]);
+    expect(m.track).toEqual([50.5, 2000, 33, -200, 51.5, 1250, 25, -200]);
+    expect(s.shots).toEqual([[53.5, 30, 1, 20], [54.5, 30, 4, 0, 600, 0, -250]]);
+    expect(Object.entries(s.ammo).map(([id, a]) => [id, a?.kind])).toEqual([["1", "shell"], ["4", "indirect"], ["5", "missile"]]);
+    expect(s.ammo["5"]?.name).toBe("TOW-2A");
+  });
+
+  test("zone control merges players until the owner changes", () => {
+    expect(scene().control).toEqual([
+      { t: 60.5, zone: 7, owner: "alpha", players: [11, 12] },
+      { t: 90.5, zone: 7, owner: null, players: [12] },
+    ]);
+  });
+
+  test("the scene survives a JSON round trip unchanged", () => {
+    const s = scene();
+    expect(JSON.parse(JSON.stringify(s))).toEqual(s);
+  });
+});
+
+describe("broken files", () => {
+  test("a file that is not a zip", () => {
+    expect(() => readArchive(strToU8("partial"))).toThrow(/ZIP/);
+  });
+
+  test("a zip without a manifest", () => {
+    expect(() => readArchive(zipSync({ "notes.txt": strToU8("hello") }))).toThrow(/manifest\.json/);
+  });
+
+  test("a newer replay format", () => {
+    const zip = zipSync({ "manifest.json": strToU8(JSON.stringify({ formatVersion: 2 })) });
+    expect(() => readArchive(zip)).toThrow(/格式 2/);
+  });
+
+  test("a manifest that names a missing member", () => {
+    const manifest = { formatVersion: 1, replayModelPath: "model.json", metadataPath: "meta.json", playersPath: "players.json", streamPath: "stream.bin" };
+    expect(() => readArchive(zipSync({ "manifest.json": strToU8(JSON.stringify(manifest)) }))).toThrow(/缺少/);
+  });
+
+  test("truncated fields and packets with a wrong length", () => {
+    expect(() => new Reader(Uint8Array.of(0x08)).fields()).toThrow();
+    expect(() => sizedPacket(Uint8Array.of(0xd4, 0x00, 5, 0, 1), 2)).toThrow(/长度/);
+  });
+});
+
+test("unit classes follow CategoryType and Role", () => {
+  expect(unitClass(0, 11)).toBe("recon");
+  expect(unitClass(2, 11)).toBe("tank");
+  expect(unitClass(2, 13)).toBe("ifv");
+  expect(unitClass(2, 12)).toBe("transport");
+  expect(unitClass(3, 14)).toBe("supply");
+  expect(unitClass(3, 16)).toBe("airDefense");
+  expect(unitClass(3, 133)).toBe("artillery");
+  expect(unitClass(6, 0)).toBe("jet");
+  expect(unitClass(null, null)).toBe("other");
+});

@@ -1,0 +1,64 @@
+# 结构与数据流
+
+BA-Replay 是一个没有后端的静态页面。用户选中的回放压缩包在浏览器里解压、解码、整理成场景，交给 three.js 渲染器播放。
+
+```text
+fight_<编号>.replay.zip
+   │  File → ArrayBuffer（转交给 Worker，不复制）
+   ▼
+src/import/worker.ts ── archive.ts  按 manifest.json 取出四个文件，先核对大小再解压
+   │                    scene.ts    解码数据流，整理成 SceneFile
+   │                    wire.ts     线格式：变长整数、字段、数据包
+   │                    tables.ts / variants.ts  单位与弹药表、改型名称
+   ▼  SceneFile（结构化克隆传回主线程）
+src/main.ts ── 右侧栏（导入、对局、视角、图层、选中单位）
+   ▼
+src/replay/viewer.ts  ReplayViewer：地图、单位、轨迹、射弹、目标区、时间轴
+   │  按 SceneFile.map（游戏场景名）在 maps/index.json 里找地图
+   ▼
+public/maps/<地图>/   map.json、minimap.jpg、terrain-heights.bin、terrain-classes.png，Airbase 另有 terrain.glb
+```
+
+## 目录
+
+| 路径 | 内容 |
+|---|---|
+| `index.html`、`src/main.ts`、`src/style.css` | 页面外壳：顶栏、右侧栏、拖放 |
+| `src/import/` | 回放导入。只在 Web Worker 里加载，单位表和解码代码不进页面主包 |
+| `src/replay/` | 回放渲染器，从 BAX 同步（见 [CONTRIBUTING.md](../CONTRIBUTING.md)） |
+| `public/maps/` | 地图资源包，从 BAX 同步 |
+| `tests/` | vitest 单元测试；`fixture.ts` 手工编码一场虚构对局 |
+| `scripts/sync-from-bax.mjs` | 从 BAX 同步渲染器、地图和数据表 |
+
+## 回放格式 1
+
+压缩包里的 `manifest.json` 给出四个文件的路径：对局模型（JSON，含单位实例、出生时间、击毁记录）、元数据（地图场景名、时长）、玩家名单和二进制数据流。数据流是类 protobuf 的记录序列，每条记录带毫秒时间戳和一个数据包，导入只用其中五类：
+
+| 数据包 | 用途 |
+|---|---|
+| `d2 00` 出生 | 单位和导弹的编号、玩家、型号、初始位置；导弹另有弹药、发射者和目标 |
+| `214` 位置更新 | 每个实体的 x、y、z（可缺省） |
+| `d4 00` 移除 | 实体离开场景的时刻 |
+| `02 64` 组件消息 101 | 开火：射手、弹药、目标单位或目标点 |
+| `00 51` 消息 3 | 目标区归属变化 |
+
+整理时的几条规则：
+
+- **时钟对齐。** 数据流的毫秒和开战时间之间的差逐场不同。用出生记录与对局模型里的出生时间求差，取最大与最小的中点，并留出一秒的出生延迟。
+- **坐标。** 场景坐标为 (Unity X, Unity Y, −Unity Z)，与地图资源相同。
+- **轨迹压缩。** 静止段只留首尾两个采样；时间保留两位小数，坐标一位。
+- **搭载。** 徒步单位在载具里不报告位置。一段静止如果以跳到同一玩家某个载具旁结束，或者和接走它的载具一起被击毁，就记为在车上。
+- **目标区。** 回放只记录易手，轮廓和这局启用了哪些目标区由查看器按地图的开局布局补上（`src/replay/zones.ts`）。
+
+这些规则与 BAX 的 Rust 实现逐条对应。两边对同一份回放的输出应当完全相同：BAX 的 `bax replay-scene` 导出的 JSON 可以直接拿来对比。
+
+## 地图资源包
+
+`maps/index.json` 列出每张地图的游戏场景名、目录名、尺寸，以及是否有三维地形。每张地图的 `map.json` 给出：
+
+- `bounds`：地图在场景坐标里的范围（x 从 0 到宽，z 从 −高 到 0）。
+- `objectives`：目标区编号、名称与轮廓。
+- `layouts`：开局布局，`matchmaking` 为排位，其余按双方人数（如 `"2v2"`）。
+- `heights`：高度网格的列数、行数、间距（30 米）、原点和缩放。`terrain-heights.bin` 是小端 int16，单位分米，第 0 行在北边。
+
+没有三维地形的地图用高度网格和灰度底图生成高度场；地表分类图用来淡化林地里的单位和着色地物。

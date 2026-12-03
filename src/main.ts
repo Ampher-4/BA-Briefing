@@ -1,0 +1,149 @@
+// 独立回放查看器：右侧栏导入游戏的回放压缩包，在 Web Worker 里整理成场景后交给 ReplayViewer 播放。
+
+import "./style.css";
+
+import { importReplay } from "./import";
+import { clock, replayThemes, ReplayViewer, type SceneFile, type ViewerLayers } from "./replay";
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
+const EMPTY = "把游戏的回放文件（ru_fight_<比赛编号>.replay.zip）拖进页面，或在右侧选择。\n文件只在浏览器里解析，不会上传。";
+const THEME_KEY = "ba-replay.theme";
+
+const viewer = new ReplayViewer($("viewer"), {
+  maps: `${import.meta.env.BASE_URL}maps/`,
+  theme: replayThemes.find(t => t.id === localStorage.getItem(THEME_KEY)) ?? replayThemes[0],
+  labels: { self: "视角", ally: "队友", enemy: "对手" },
+  emptyText: EMPTY,
+  globalKeys: true,
+});
+
+// ---------------------------------------------------------------- 主题
+
+const themeSelect = $<HTMLSelectElement>("theme");
+for (const t of replayThemes) themeSelect.add(new Option(t.label, t.id));
+themeSelect.value = localStorage.getItem(THEME_KEY) ?? replayThemes[0].id;
+themeSelect.onchange = () => {
+  const theme = replayThemes.find(t => t.id === themeSelect.value);
+  if (!theme) return;
+  viewer.setTheme(theme);
+  localStorage.setItem(THEME_KEY, theme.id);
+};
+
+// ---------------------------------------------------------------- 导入
+
+const fileInput = $<HTMLInputElement>("file");
+const importStatus = $("import-status");
+let busy = false;
+
+function showStatus(text: string, error = false) {
+  importStatus.textContent = text;
+  importStatus.classList.toggle("error", error);
+  importStatus.setAttribute("role", error ? "alert" : "status");
+}
+
+async function open(file: File) {
+  if (busy) return;
+  busy = true;
+  $("drop").classList.add("busy");
+  fileInput.disabled = true;
+  showStatus(`正在读取 ${file.name}…`);
+  try {
+    const { scene, ms } = await importReplay(file);
+    await viewer.load(scene, null);
+    showMatch(scene, file.name, ms);
+    showStatus(`已载入 ${file.name}`);
+  } catch (error) {
+    showStatus(`${file.name}：${(error as Error).message}`, true);
+  } finally {
+    busy = false;
+    $("drop").classList.remove("busy");
+    fileInput.disabled = false;
+    fileInput.value = "";
+  }
+}
+
+fileInput.onchange = () => {
+  const file = fileInput.files?.[0];
+  if (file) void open(file);
+};
+
+// 整页都能拖放；只在拖的是文件时显示提示
+const overlay = $("drop-overlay");
+let depth = 0;
+const hasFiles = (e: DragEvent) => e.dataTransfer?.types.includes("Files") ?? false;
+window.addEventListener("dragenter", e => { if (hasFiles(e)) { depth++; overlay.hidden = false; } });
+window.addEventListener("dragleave", e => { if (hasFiles(e) && --depth <= 0) { depth = 0; overlay.hidden = true; } });
+window.addEventListener("dragover", e => { if (hasFiles(e)) { e.preventDefault(); e.dataTransfer!.dropEffect = "copy"; } });
+window.addEventListener("drop", e => {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  depth = 0;
+  overlay.hidden = true;
+  const file = e.dataTransfer?.files[0];
+  if (file) void open(file);
+});
+
+// ---------------------------------------------------------------- 对局与视角
+
+const observerSelect = $<HTMLSelectElement>("observer");
+observerSelect.onchange = () => viewer.setObserver(Number(observerSelect.value));
+
+const teamName = (team: string | null) => (team === "alpha" ? "Alpha" : team === "bravo" ? "Bravo" : "—");
+
+function showMatch(scene: SceneFile, fileName: string, ms: number) {
+  const rows: [string, string][] = [
+    ["地图", scene.mapName || scene.map || "未知"],
+    ["比赛编号", String(scene.match)],
+    ["时长", clock(scene.duration)],
+    ["胜方", teamName(scene.winner)],
+    ["单位", String(scene.units.length)],
+    ["客户端", scene.client || "—"],
+    ["解析", `${ms} ms`],
+  ];
+  const info = $("match-info");
+  info.replaceChildren(...rows.flatMap(([k, v]) => {
+    const dt = document.createElement("dt"), dd = document.createElement("dd");
+    dt.textContent = k;
+    dd.textContent = v;
+    return [dt, dd];
+  }));
+  info.title = fileName;
+
+  observerSelect.replaceChildren();
+  for (const team of ["alpha", "bravo"] as const) {
+    const group = document.createElement("optgroup");
+    group.label = `${teamName(team)}${scene.winner === team ? " · 胜" : ""}`;
+    for (const p of scene.players.filter(p => p.team === team)) group.append(new Option(p.name || `玩家 #${p.id}`, String(p.id)));
+    if (group.children.length) observerSelect.append(group);
+  }
+  $("match-card").hidden = false;
+  sync();
+}
+
+// ---------------------------------------------------------------- 图层
+
+for (const box of document.querySelectorAll<HTMLInputElement>("[data-layer]")) {
+  const key = box.dataset.layer as keyof ViewerLayers;
+  box.checked = viewer.layers[key];
+  box.onchange = () => viewer.setLayer(key, box.checked);
+}
+
+// ---------------------------------------------------------------- 选中单位
+
+function sync() {
+  if (viewer.observer !== null) observerSelect.value = String(viewer.observer);
+  const card = viewer.unitCard(viewer.selected);
+  $("unit-empty").hidden = !!card;
+  $("unit-body").hidden = !card;
+  if (!card) return;
+  $("unit-name").textContent = card.name;
+  const owner = $("unit-owner");
+  owner.textContent = `${card.playerName} · ${card.owner?.label ?? ""}`;
+  owner.style.color = card.owner?.color ?? "";
+  $("unit-kind").textContent = card.kind;
+  $("unit-id").textContent = `#${card.id}`;
+  $("unit-life").textContent = card.status;
+}
+
+viewer.onChange = sync;
