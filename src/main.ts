@@ -3,22 +3,13 @@
 import "./style.css";
 
 import { importReplay } from "./import";
-import { clock, replayThemes, ReplayViewer, type ReplayTheme, type SceneFile, type ViewerPalette } from "./replay";
+import { teamPalette } from "./player-palette";
+import { clock, replayThemes, ReplayViewer, type SceneFile } from "./replay";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 const EMPTY = "把游戏的回放文件（ru_fight_<比赛编号>.replay.zip）拖进页面，或在右侧选择。\n文件只在浏览器里解析，不会上传。";
 const THEME_KEY = "ba-replay.theme";
-
-function teamPalette(theme: ReplayTheme): ViewerPalette {
-  const teams = { alpha: theme.players.self, bravo: theme.players.enemies[0] };
-  return {
-    teams,
-    stylesFor: players => new Map(players.map(({ id, team }) => [id, {
-      color: teams[team], label: team === "alpha" ? "Alpha" : "Bravo", role: team === "alpha" ? "ally" : "enemy",
-    }])),
-  };
-}
 
 const initialTheme = replayThemes.find(t => t.id === localStorage.getItem(THEME_KEY)) ?? replayThemes[0];
 const viewer = new ReplayViewer($("viewer"), {
