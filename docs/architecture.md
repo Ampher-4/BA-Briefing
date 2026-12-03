@@ -11,7 +11,7 @@ src/import/worker.ts ── archive.ts  按 manifest.json 取出四个文件，�
    │                    wire.ts     线格式：变长整数、字段、数据包
    │                    tables.ts / variants.ts  单位与弹药表、改型名称
    ▼  SceneFile（结构化克隆传回主线程）
-src/main.ts ── 右侧栏（导入、对局、视角、图层、选中单位）
+src/main.ts ── 右侧栏（导入、对局、回放选项、选中单位）
    ▼
 src/replay/viewer.ts  ReplayViewer：地图、单位、轨迹、射弹、目标区、时间轴
    │  按 SceneFile.map（游戏场景名）在 maps/index.json 里找地图

@@ -3,17 +3,29 @@
 import "./style.css";
 
 import { importReplay } from "./import";
-import { clock, replayThemes, ReplayViewer, type SceneFile, type ViewerLayers } from "./replay";
+import { clock, replayThemes, ReplayViewer, type ReplayTheme, type SceneFile, type ViewerPalette } from "./replay";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 const EMPTY = "把游戏的回放文件（ru_fight_<比赛编号>.replay.zip）拖进页面，或在右侧选择。\n文件只在浏览器里解析，不会上传。";
 const THEME_KEY = "ba-replay.theme";
 
+function teamPalette(theme: ReplayTheme): ViewerPalette {
+  const teams = { alpha: theme.players.self, bravo: theme.players.enemies[0] };
+  return {
+    teams,
+    stylesFor: players => new Map(players.map(({ id, team }) => [id, {
+      color: teams[team], label: team === "alpha" ? "Alpha" : "Bravo", role: team === "alpha" ? "ally" : "enemy",
+    }])),
+  };
+}
+
+const initialTheme = replayThemes.find(t => t.id === localStorage.getItem(THEME_KEY)) ?? replayThemes[0];
 const viewer = new ReplayViewer($("viewer"), {
   maps: `${import.meta.env.BASE_URL}maps/`,
-  theme: replayThemes.find(t => t.id === localStorage.getItem(THEME_KEY)) ?? replayThemes[0],
-  labels: { self: "视角", ally: "队友", enemy: "对手" },
+  theme: initialTheme,
+  palette: teamPalette(initialTheme),
+  optionsHost: $("replay-options"),
   emptyText: EMPTY,
   globalKeys: true,
 });
@@ -27,6 +39,7 @@ themeSelect.onchange = () => {
   const theme = replayThemes.find(t => t.id === themeSelect.value);
   if (!theme) return;
   viewer.setTheme(theme);
+  viewer.setPalette(teamPalette(theme));
   localStorage.setItem(THEME_KEY, theme.id);
 };
 
@@ -35,6 +48,7 @@ themeSelect.onchange = () => {
 const fileInput = $<HTMLInputElement>("file");
 const importStatus = $("import-status");
 let busy = false;
+let loadingShowcase = false;
 
 function showStatus(text: string, error = false) {
   importStatus.textContent = text;
@@ -60,25 +74,39 @@ async function openShowcase() {
 
 async function open(source: File | SceneFile) {
   if (busy) return;
-  busy = true;
-  $("drop").classList.add("busy");
-  fileInput.disabled = true;
-  const label = source instanceof File ? source.name : showcaseLabel;
+  const importing = source instanceof File;
+  if (importing) {
+    showcaseDownload.abort();
+    if (loadingShowcase) viewer.clear(EMPTY);
+    busy = true;
+    $("drop").classList.add("busy");
+    fileInput.disabled = true;
+  } else {
+    loadingShowcase = true;
+  }
+  const label = importing ? source.name : showcaseLabel;
   showStatus(`正在载入 ${label}…`);
   try {
-    // 用户选择自己的回放时，停止首页链接发起的展示下载。
-    if (source instanceof File) showcaseDownload.abort();
-    const { scene, ms } = source instanceof File ? await importReplay(source) : { scene: source, ms: undefined };
+    const { scene, ms } = importing ? await importReplay(source) : { scene: source, ms: undefined };
     await viewer.load(scene, null);
+    if (!importing) {
+      if (showcaseDownload.signal.aborted) return;
+      viewer.seek(30 * 60 + 30);
+      viewer.frameObjectives();
+    }
     showMatch(scene, label, ms);
     showStatus(`已载入 ${label}`);
   } catch (error) {
-    showStatus(`${label}：${(error as Error).message}`, true);
+    if (importing || !showcaseDownload.signal.aborted) showStatus(`${label}：${(error as Error).message}`, true);
   } finally {
-    busy = false;
-    $("drop").classList.remove("busy");
-    fileInput.disabled = false;
-    fileInput.value = "";
+    if (importing) {
+      busy = false;
+      $("drop").classList.remove("busy");
+      fileInput.disabled = false;
+      fileInput.value = "";
+    } else {
+      loadingShowcase = false;
+    }
   }
 }
 
@@ -103,10 +131,7 @@ window.addEventListener("drop", e => {
   if (file) void open(file);
 });
 
-// ---------------------------------------------------------------- 对局与视角
-
-const observerSelect = $<HTMLSelectElement>("observer");
-observerSelect.onchange = () => viewer.setObserver(Number(observerSelect.value));
+// ---------------------------------------------------------------- 对局信息
 
 const teamName = (team: string | null) => (team === "alpha" ? "Alpha" : team === "bravo" ? "Bravo" : "—");
 
@@ -129,29 +154,13 @@ function showMatch(scene: SceneFile, fileName: string, ms?: number) {
   }));
   info.title = fileName;
 
-  observerSelect.replaceChildren();
-  for (const team of ["alpha", "bravo"] as const) {
-    const group = document.createElement("optgroup");
-    group.label = `${teamName(team)}${scene.winner === team ? " · 胜" : ""}`;
-    for (const p of scene.players.filter(p => p.team === team)) group.append(new Option(p.name || `玩家 #${p.id}`, String(p.id)));
-    if (group.children.length) observerSelect.append(group);
-  }
   $("match-card").hidden = false;
   sync();
-}
-
-// ---------------------------------------------------------------- 图层
-
-for (const box of document.querySelectorAll<HTMLInputElement>("[data-layer]")) {
-  const key = box.dataset.layer as keyof ViewerLayers;
-  box.checked = viewer.layers[key];
-  box.onchange = () => viewer.setLayer(key, box.checked);
 }
 
 // ---------------------------------------------------------------- 选中单位
 
 function sync() {
-  if (viewer.observer !== null) observerSelect.value = String(viewer.observer);
   const card = viewer.unitCard(viewer.selected);
   $("unit-empty").hidden = !!card;
   $("unit-body").hidden = !card;
@@ -167,4 +176,4 @@ function sync() {
 
 viewer.onChange = sync;
 
-if (new URLSearchParams(location.search).get("showcase") === "10007718") void openShowcase();
+void openShowcase();
