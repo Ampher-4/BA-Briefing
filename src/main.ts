@@ -42,19 +42,38 @@ function showStatus(text: string, error = false) {
   importStatus.setAttribute("role", error ? "alert" : "status");
 }
 
-async function open(file: File) {
+const showcaseLabel = "Central Village 展示对局";
+const showcaseDownload = new AbortController();
+
+async function openShowcase() {
+  const { signal } = showcaseDownload;
+  showStatus(`正在载入 ${showcaseLabel}…`);
+  try {
+    const response = await fetch(`${import.meta.env.BASE_URL}showcase/10007718.json`, { signal });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const scene: SceneFile = await response.json();
+    if (!signal.aborted) await open(scene);
+  } catch (error) {
+    if (!signal.aborted) showStatus(`载入展示对局失败：${(error as Error).message}`, true);
+  }
+}
+
+async function open(source: File | SceneFile) {
   if (busy) return;
   busy = true;
   $("drop").classList.add("busy");
   fileInput.disabled = true;
-  showStatus(`正在读取 ${file.name}…`);
+  const label = source instanceof File ? source.name : showcaseLabel;
+  showStatus(`正在载入 ${label}…`);
   try {
-    const { scene, ms } = await importReplay(file);
+    // 用户选择自己的回放时，停止首页链接发起的展示下载。
+    if (source instanceof File) showcaseDownload.abort();
+    const { scene, ms } = source instanceof File ? await importReplay(source) : { scene: source, ms: undefined };
     await viewer.load(scene, null);
-    showMatch(scene, file.name, ms);
-    showStatus(`已载入 ${file.name}`);
+    showMatch(scene, label, ms);
+    showStatus(`已载入 ${label}`);
   } catch (error) {
-    showStatus(`${file.name}：${(error as Error).message}`, true);
+    showStatus(`${label}：${(error as Error).message}`, true);
   } finally {
     busy = false;
     $("drop").classList.remove("busy");
@@ -91,7 +110,7 @@ observerSelect.onchange = () => viewer.setObserver(Number(observerSelect.value))
 
 const teamName = (team: string | null) => (team === "alpha" ? "Alpha" : team === "bravo" ? "Bravo" : "—");
 
-function showMatch(scene: SceneFile, fileName: string, ms: number) {
+function showMatch(scene: SceneFile, fileName: string, ms?: number) {
   const rows: [string, string][] = [
     ["地图", scene.mapName || scene.map || "未知"],
     ["比赛编号", String(scene.match)],
@@ -99,8 +118,8 @@ function showMatch(scene: SceneFile, fileName: string, ms: number) {
     ["胜方", teamName(scene.winner)],
     ["单位", String(scene.units.length)],
     ["客户端", scene.client || "—"],
-    ["解析", `${ms} ms`],
   ];
+  if (ms !== undefined) rows.push(["解析", `${ms} ms`]);
   const info = $("match-info");
   info.replaceChildren(...rows.flatMap(([k, v]) => {
     const dt = document.createElement("dt"), dd = document.createElement("dd");
@@ -147,3 +166,5 @@ function sync() {
 }
 
 viewer.onChange = sync;
+
+if (new URLSearchParams(location.search).get("showcase") === "10007718") void openShowcase();

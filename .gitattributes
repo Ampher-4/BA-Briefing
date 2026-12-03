@@ -13,5 +13,6 @@
 # 锁文件与从 BAX 同步的数据不参与逐行审阅
 package-lock.json linguist-generated=true -diff
 /public/maps/** linguist-generated=true
+/public/showcase/*.json linguist-generated=true -diff
 /src/import/tables.json linguist-generated=true -diff
 /src/import/variants.json linguist-generated=true -diff

@@ -4,6 +4,8 @@
 
 **在线使用：** <https://johnjinhm.github.io/BA-Briefing/>
 
+[观看 Central Village 展示对局](https://johnjinhm.github.io/BA-Briefing/?showcase=10007718) · 5 对 5 · 39 分 48 秒。展示回放中，Alpha 队五名玩家分别显示为 `alpha player 1` 到 `alpha player 5`。
+
 回放文件只在浏览器里解析，不会上传到任何服务器。
 
 ## 使用
