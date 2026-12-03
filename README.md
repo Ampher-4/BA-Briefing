@@ -32,7 +32,18 @@
 | 倍速 | 时间轴上的倍速按钮，0.5× 到 32× |
 | 隐藏或恢复界面 | F1 |
 
-目前支持游戏 1.3.0 的回放格式 1。22 张地图带底图和地形高度，Airbase 另有建筑和地物的三维模型；不在地图包里的地图会退回平地显示。
+目前支持游戏 1.3.0 的回放格式 1。22 张正式地图均带地形、房区建筑和大型地物。道路、水域、林地和建成区按游戏原始的每像素 3 米绘制。地图包以外的场景会退回平地显示。
+
+## 导出矢量地图
+
+[下载全部 22 张分层 SVG（ZIP）](https://johnjinhm.github.io/BA-Briefing/downloads/BA-Briefing-map-svg.zip)
+
+可从随包地表数据生成 22 张独立 SVG，在矢量编辑器中单独选取道路、跑道、水域、林地和建成区。默认轮廓简化容差为 0.7 个源像素，传入 `--tolerance 0` 可保留原始像素边界。
+
+```powershell
+python -m pip install rasterio shapely pillow
+python scripts/export-map-svg.py --maps public/maps --out .local/map-svg
+```
 
 ## 开发
 

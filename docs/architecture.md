@@ -16,7 +16,7 @@ src/main.ts ── 右侧栏（导入、对局、回放选项、选中单位）
 src/replay/viewer.ts  ReplayViewer：地图、单位、轨迹、射弹、目标区、时间轴
    │  按 SceneFile.map（游戏场景名）在 maps/index.json 里找地图
    ▼
-public/maps/<地图>/   map.json、minimap.jpg、terrain-heights.bin、terrain-classes.png，Airbase 另有 terrain.glb
+public/maps/<地图>/   map.json、minimap.jpg、terrain-heights.bin、terrain-classes.png，Airbase 用 terrain.glb，其余地图用 buildings.glb 加载建筑实例
 ```
 
 ## 目录
@@ -61,4 +61,4 @@ public/maps/<地图>/   map.json、minimap.jpg、terrain-heights.bin、terrain-c
 - `layouts`：开局布局，`matchmaking` 为排位，其余按双方人数（如 `"2v2"`）。
 - `heights`：高度网格的列数、行数、间距（30 米）、原点和缩放。`terrain-heights.bin` 是小端 int16，单位分米，第 0 行在北边。
 
-没有三维地形的地图用高度网格和灰度底图生成高度场；地表分类图用来淡化林地里的单位和着色地物。
+高度场地图通过 buildings.glb 载入各建筑模板的位置、旋转与缩放。每个模板一次实例化绘制。地表着色使用原生 3 米分类图，远景用 mipmap 过滤；像素坐标的原点位于地图西北角。

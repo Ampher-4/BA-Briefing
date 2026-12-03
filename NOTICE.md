@@ -11,11 +11,14 @@ BA-Briefing 的代码采用 MIT 许可（见 [LICENSE](LICENSE)）。下面列�
 | `public/maps/*/minimap.jpg` | 地图底图 | 游戏的小地图资源 |
 | `public/maps/*/terrain-heights.bin`、`terrain-classes.png`、`terrain-classes.json` | 地形高度网格与地表分类 | 由游戏地形数据烘焙 |
 | `public/maps/airbase/terrain.glb` | Airbase 的低多边形地形、建筑与地物 | 由游戏场景导出并简化 |
+| `public/maps/*/buildings.glb` | 房区建筑与大型地物的低多边形模板、位置、朝向与缩放 | 游戏预制体与场景实例表 |
 | `public/maps/*/map.json` | 地图范围、目标区轮廓与开局布局 | 游戏的地图数据 |
 | `src/import/tables.json` | 单位的类型、角色、兵种、载员与英文名；弹药的弹道、速度、杀伤半径与英文名 | BA-Units 整理的游戏数据表 |
 | `src/import/variants.json` | 单位改型选项与改型名称 | BA-Units 整理的游戏数据表（Units、Modifications、Options） |
 
-地图资源由 BAX 的 `tools/replay-maps/`（`export_terrain.py`、`pack_maps.py`）生成，数据表由 BAX 的 `scripts/import-replay-tables.mjs`、`scripts/import-unit-variants.mjs` 生成，再用本仓库的 `scripts/sync-from-bax.mjs` 复制过来。
+由地表分类导出的 SVG 沿用相同的游戏素材权利归属。
+
+地图资源由 BAX 的 `tools/replay-maps/`（`export_terrain.py`、`export_airbase.py`、`export_buildings.py`、`pack_maps.py`）生成，数据表由 BAX 的 `scripts/import-replay-tables.mjs`、`scripts/import-unit-variants.mjs` 生成，再用本仓库的 `scripts/sync-from-bax.mjs` 复制过来。
 
 ## BAX
 

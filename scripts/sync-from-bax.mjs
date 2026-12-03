@@ -21,6 +21,7 @@ for (const file of await readdir(from)) {
 // 地图资源：BAX 的 tools/replay-maps/pack_maps.py 生成的 public/replay-maps
 await rm(path.join(here, 'public/maps'), { recursive: true, force: true });
 await cp(path.join(bax, 'public/replay-maps'), path.join(here, 'public/maps'), { recursive: true });
+await cp(path.join(bax, 'tools/replay-maps/export_svg.py'), path.join(here, 'scripts/export-map-svg.py'));
 
 // 单位表与弹药表：BAX 的 scripts/import-replay-tables.mjs 由 BA-Units 生成
 await cp(path.join(bax, 'crates/bax-engine/src/replay-tables.json'), path.join(here, 'src/import/tables.json'));
