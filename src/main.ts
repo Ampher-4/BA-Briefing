@@ -72,6 +72,7 @@ async function open(source: File | SceneFile) {
   if (busy) return;
   const importing = source instanceof File;
   if (importing) {
+    $<HTMLDialogElement>("trail-dialog").close();
     showcaseDownload.abort();
     if (loadingShowcase) viewer.clear(EMPTY);
     busy = true;
@@ -175,5 +176,14 @@ function sync() {
 }
 
 viewer.onChange = sync;
+
+$("trail-open").onclick = async () => {
+  try {
+    const { openTrailExport } = await import("./trail-export");
+    if (!busy && viewer.scene) openTrailExport(viewer, replayThemes.find(t => t.id === themeSelect.value) ?? initialTheme);
+  } catch {
+    showStatus("轨迹图工具加载失败，请重试。", true);
+  }
+};
 
 void openShowcase();

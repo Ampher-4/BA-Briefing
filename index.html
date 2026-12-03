@@ -48,6 +48,7 @@
         <section id="match-card" hidden aria-labelledby="match-title">
           <h2 id="match-title">对局</h2>
           <dl id="match-info"></dl>
+          <button class="trail-button" id="trail-open">导出整局轨迹图</button>
         </section>
 
         <section aria-labelledby="options-title">
@@ -75,6 +76,38 @@
     </main>
 
     <div class="drop-overlay" id="drop-overlay" hidden><p>松开以导入回放</p></div>
+    <dialog id="trail-dialog" aria-labelledby="trail-title">
+      <header><h2 id="trail-title">整局轨迹图</h2>
+        <button id="trail-toggle" aria-controls="trail-settings" aria-expanded="true">收起设置</button>
+        <button id="trail-save" class="trail-button">保存 PNG</button>
+        <form method="dialog"><button aria-label="关闭">×</button></form>
+      </header>
+      <div class="trail-layout">
+        <div id="trail-stage" aria-label="可旋转的三维轨迹预览"><canvas id="trail-overlay" aria-hidden="true"></canvas></div>
+        <aside id="trail-settings">
+          <fieldset><legend>视角</legend>
+            <div><button id="trail-sync">对齐回放视角</button> <button id="trail-fit">俯视整局</button></div>
+            <label>投影 <select id="trail-projection"><option value="orthographic">正交</option><option value="perspective">透视</option></select></label>
+            <label>景深 <input id="trail-blur" type="range" min="0" max="100" value="0"><output></output></label>
+            <div><select id="trail-drag" aria-label="拖动方式"><option value="orbit">拖动旋转</option><option value="pan">拖动平移</option></select>
+              <button id="trail-minus" aria-label="缩小">−</button> <button id="trail-plus" aria-label="放大">＋</button></div>
+          </fieldset>
+          <fieldset><legend>单位路线</legend>
+            <label>配色 <select id="trail-colors"><option value="player">按玩家</option><option value="team">按阵营</option></select></label>
+            <label>透明度 <input id="trail-opacity" type="range" min="0" max="100" value="20"><output></output></label>
+          </fieldset>
+          <fieldset><legend>弹药</legend>
+            <label><input id="trail-ammo" type="checkbox" checked> 显示弹药轨迹</label>
+            <label>透明度 <input id="trail-light" type="range" min="0" max="100" value="5"><output></output></label>
+          </fieldset>
+          <fieldset><legend>目标区</legend>
+            <label><input id="trail-box" type="checkbox" checked> 点位框</label>
+            <label><input id="trail-name" type="checkbox" checked> 点位名</label>
+          </fieldset>
+          <p id="trail-status" role="status"></p>
+        </aside>
+      </div>
+    </dialog>
 
     <script type="module" src="/src/main.ts"></script>
   </body>
