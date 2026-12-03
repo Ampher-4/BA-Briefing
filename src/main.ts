@@ -21,6 +21,11 @@ const viewer = new ReplayViewer($("viewer"), {
   globalKeys: true,
 });
 
+const soundPreview = new URLSearchParams(location.search).has("audio-preview")
+  ? import("./audio-preview").then(module => module.mountAudioPreview(viewer))
+  : null;
+if (soundPreview) document.querySelector<HTMLAnchorElement>(".showcase")!.search = "?showcase=10007718&audio-preview";
+
 // ---------------------------------------------------------------- 主题
 
 const themeSelect = $<HTMLSelectElement>("theme");
@@ -81,9 +86,13 @@ async function open(source: File | SceneFile) {
     const { scene, ms } = importing ? await importReplay(source) : { scene: source, ms: undefined };
     await viewer.load(scene, null);
     if (!importing) {
+      const preview = await soundPreview;
       if (showcaseDownload.signal.aborted) return;
-      viewer.seek(30 * 60 + 30);
-      viewer.frameObjectives();
+      if (preview) preview.cueShowcase();
+      else {
+        viewer.seek(30 * 60 + 30);
+        viewer.frameObjectives();
+      }
     }
     showMatch(scene, label, ms);
     showStatus(`已载入 ${label}`);

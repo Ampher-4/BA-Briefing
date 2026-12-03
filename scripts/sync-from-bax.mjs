@@ -18,6 +18,8 @@ for (const file of await readdir(from)) {
   count++;
 }
 
+await cp(path.join(bax, 'src/replay-soundbank'), path.join(here, 'src/replay-soundbank'), { recursive: true });
+
 // 地图资源：BAX 的 tools/replay-maps/pack_maps.py 生成的 public/replay-maps
 await rm(path.join(here, 'public/maps'), { recursive: true, force: true });
 await cp(path.join(bax, 'public/replay-maps'), path.join(here, 'public/maps'), { recursive: true });

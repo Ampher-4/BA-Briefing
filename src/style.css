@@ -75,6 +75,15 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 300px; min-height: 0
 .panel h2 { font-size: 11px; font-weight: 600; letter-spacing: 1.5px; color: var(--muted); margin-bottom: 8px; }
 .panel section[hidden] { display: none; }
 
+.audio-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.audio-actions button { padding: 7px 10px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px; color: var(--accent); }
+.audio-actions button:hover { border-color: var(--accent); }
+.audio-actions button:disabled { color: var(--muted); cursor: default; }
+.audio-library { margin-top: 9px; color: var(--soft); }
+.audio-library summary { width: fit-content; cursor: pointer; }
+.audio-library .audio-actions { margin-top: 8px; gap: 5px; }
+.audio-library button { padding: 3px 6px; color: var(--fg); }
+
 .showcase {
   display: flex;
   align-items: baseline;

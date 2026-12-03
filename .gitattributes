@@ -9,6 +9,7 @@
 *.ico binary
 *.bin binary
 *.glb binary
+*.ogg binary
 
 # 锁文件与从 BAX 同步的数据不参与逐行审阅
 package-lock.json linguist-generated=true -diff
