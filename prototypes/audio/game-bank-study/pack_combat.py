@@ -16,7 +16,7 @@ VOICES = [
     ("rifle", "SFX_SH_SC_5.56x45_M16A4_Close1", .13, (450, 2900), .018, (550, 275), .022, -25),
     ("machineGun", "SFX_SH_MachineGun_MC_7.62x54_RU_Close2", .21, (315, 2350), .017, (470, 232), .021, -23),
     ("autocannon", "SFX_SH_Autocannon_30mm_RU_2A42_Close2", .23, (205, 2300), .024, (330, 155), .037, -21),
-    ("artillery", "SFX_SH_Howitzer_203mm_Malka_Close1", .65, (90, 1880), .063, (150, 59), .135, -17),
+    ("artillery", "SFX_SH_Howitzer_203mm_Malka_Close1", .65, (90, 1050), .063, (150, 59), .135, -20),
     ("mortar", "SFX_SH_Mortar_82mm_Generic_Close1", .29, (180, 1250), .046, (345, 142), .062, -21),
     ("launch", "SFX_SH_AIR_AAM_Close5", .65, (210, 2850), .145, (245, 124), .067, -19),
     ("ground", "SFX_Impact_120-130_Ground_1", .46, (80, 1250), .073, (189, 72), .089, -20),
