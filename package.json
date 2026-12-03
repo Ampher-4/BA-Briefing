@@ -1,13 +1,13 @@
 {
-  "name": "ba-replay",
+  "name": "ba-briefing",
   "private": true,
   "version": "0.1.0",
   "description": "在浏览器里播放《Broken Arrow》的对局回放",
   "license": "MIT",
-  "homepage": "https://johnjinhm.github.io/BA-Replay/",
+  "homepage": "https://johnjinhm.github.io/BA-Briefing/",
   "repository": {
     "type": "git",
-    "url": "https://github.com/JohnJinHM/BA-Replay.git"
+    "url": "https://github.com/JohnJinHM/BA-Briefing.git"
   },
   "type": "module",
   "engines": {

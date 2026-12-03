@@ -1,6 +1,6 @@
 import { defineConfig } from "vitest/config";
 
-// 部署在 GitHub Pages 的项目子路径下（/BA-Replay/），资源一律用相对路径
+// 部署在 GitHub Pages 的项目子路径下（/BA-Briefing/），资源一律用相对路径
 export default defineConfig({
   base: "./",
   build: {

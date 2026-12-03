@@ -1,4 +1,4 @@
-// 从 BAX 仓库同步回放渲染器、地图资源和单位表。BA-Replay 的渲染器与 BAX 应用里的是同一份代码，
+// 从 BAX 仓库同步回放渲染器、地图资源和单位表。BA-Briefing 的渲染器与 BAX 应用里的是同一份代码，
 // 改动先在 BAX 里做、在应用和预览页里验过，再用这个脚本带过来。
 //   node scripts/sync-from-bax.mjs [BAX 仓库目录]
 import { cp, readdir, readFile, rm, writeFile } from 'node:fs/promises';

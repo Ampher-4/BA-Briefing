@@ -1,8 +1,8 @@
-# BA Replay
+# BA-Briefing
 
 在浏览器里播放《Broken Arrow》（断箭）的对局回放：单位轨迹、开火与弹道、击毁、目标区争夺，带时间轴、三种机位和观察者视角切换。
 
-**在线使用：** <https://johnjinhm.github.io/BA-Replay/>
+**在线使用：** <https://johnjinhm.github.io/BA-Briefing/>
 
 回放文件只在浏览器里解析，不会上传到任何服务器。
 

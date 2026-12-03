@@ -1,6 +1,6 @@
 # 部署
 
-页面部署在 GitHub Pages，地址为 <https://johnjinhm.github.io/BA-Replay/>。
+页面部署在 GitHub Pages，地址为 <https://johnjinhm.github.io/BA-Briefing/>。
 
 ## 自动部署
 
@@ -19,7 +19,7 @@
 在仓库的 Settings → Pages 里，把 Source 设为 “Deploy from a branch”，分支选 `gh-pages`，目录选 `/ (root)`。也可以用命令行：
 
 ```powershell
-gh api -X POST repos/JohnJinHM/BA-Replay/pages -f "source[branch]=gh-pages" -f "source[path]=/"
+gh api -X POST repos/JohnJinHM/BA-Briefing/pages -f "source[branch]=gh-pages" -f "source[path]=/"
 ```
 
 免费账户的私有仓库不能开 Pages；仓库设为公开后再启用。
@@ -32,5 +32,5 @@ Vite 的 `base` 设为 `./`，构建出的页面只用相对路径，放在任�
 
 ```powershell
 npm run build
-npx vite preview --base /BA-Replay/
+npx vite preview --base /BA-Briefing/
 ```

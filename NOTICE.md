@@ -1,6 +1,6 @@
 # 来源与许可声明
 
-BA-Replay 的代码采用 MIT 许可（见 [LICENSE](LICENSE)）。下面列出的游戏素材和数据不在 MIT 许可范围内。
+BA-Briefing 的代码采用 MIT 许可（见 [LICENSE](LICENSE)）。下面列出的游戏素材和数据不在 MIT 许可范围内。
 
 ## 《Broken Arrow》游戏素材与数据
 
