@@ -4,10 +4,13 @@ updates:
     directory: /
     schedule:
       interval: monthly
-    # three 与 BAX 的渲染器一起升级（先在 BAX 里升级、验证，再同步过来）
     ignore:
+      # three 与 BAX 的渲染器一起升级（先在 BAX 里升级、验证，再同步过来）
       - dependency-name: three
       - dependency-name: "@types/three"
+      # 工具链与 BAX 保持同一主版本，跨主版本升级手动做
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
       dev-tools:
         dependency-type: development
