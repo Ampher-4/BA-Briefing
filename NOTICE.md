@@ -34,5 +34,6 @@ BA-Briefing 的代码采用 MIT 许可（见 [LICENSE](LICENSE)）。下面列�
 |---|---|
 | [three](https://github.com/mrdoob/three.js) | MIT |
 | [fflate](https://github.com/101arrowz/fflate) | MIT |
+| [Mediabunny 1.66.5（视频封装，含源码和许可）](https://www.npmjs.com/package/mediabunny/v/1.66.5) | MPL-2.0 |
 
 开发依赖（TypeScript、Vite、Vitest 及其依赖）不随页面分发，许可见各包。
