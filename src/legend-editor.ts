@@ -39,7 +39,7 @@ export function mountLegendEditor(viewer: ReplayViewer, initial: ReplayTheme, on
   reset.type = "button";
   reset.textContent = "恢复默认配色";
   panel.append(header, groups, reset);
-  document.body.append(panel);
+  viewer.root.append(panel);
 
   let base = initial;
   let key = "";

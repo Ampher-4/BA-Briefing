@@ -77,7 +77,7 @@
 .rv-options select { font: inherit; background: #1d232c; color: #e6e9ee; border: 1px solid #46525e; padding: 3px 6px; border-radius: 3px; }
 .rv-options input[type="range"] { flex: 1; min-width: 32px; width: 64px; }
 .rv-amount { width: 4ch; text-align: right; font-variant-numeric: tabular-nums; }
-.rv:not(.rv-loaded) .rv-menu, .rv:not(.rv-loaded) .rv-legend,
+.rv:not(.rv-loaded) .rv-menu, .rv:not(.rv-loaded) .rv-team-controls,
 .rv-ui-hidden :is(.rv-title, .rv-menu, .rv-labels, .rv-footer, .rv-transport), .rv-ui-hidden .rv-scene::after { display: none; }
 
 .rv-footer {
@@ -90,6 +90,21 @@
   pointer-events: none;
 }
 .rv-readouts { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; min-width: 0; }
+.rv-team-controls { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.rv .rv-fullscreen {
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 0.18);
+  border-radius: 4px;
+  color: var(--rv-fg);
+  background: rgb(13 19 27 / 0.82);
+}
+.rv .rv-fullscreen:hover { border-color: var(--rv-accent); }
 .rv-follow {
   display: flex;
   pointer-events: auto;
