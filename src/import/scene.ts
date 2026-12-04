@@ -82,6 +82,7 @@ export function buildScene(model: ReplayModel, metadata: ReplayMetadata, roster:
   const offsets: number[] = [];
   const statusOf = (net: number) => entities.get(net)?.status;
   const shots: { ms: number; shooter: number; ammo: number; target: number | null; point: Xyz | null }[] = [];
+  const destroyedBuildings = new Map<number, number>();
   const captures: { ms: number; zone: number; side: number | null; player: number; taken: boolean }[] = [];
 
   for (const [field, message] of Fields.parse(stream).entries()) {
@@ -147,6 +148,10 @@ export function buildScene(model: ReplayModel, metadata: ReplayMetadata, roster:
         const shot = Fields.parse(Fields.parse(envelope.needBytes(3)).needBytes(1));
         shots.push({ ms, shooter, ammo: shot.needInt(3), target: shot.int(6), point: vector(shot.bytes(5)) });
       }
+    } else if (a === 0x00 && b === 0x54) {
+      const id = sizedPacket(payload, 2).fields(1).int(1) ?? 0;
+      const previous = destroyedBuildings.get(id);
+      if (previous === undefined || ms < previous) destroyedBuildings.set(id, ms);
     } else if (a === 0x00 && b === 0x51) {
       const message = sizedPacket(payload, 2).fields();
       if (message.int(1) === 3) {
@@ -260,6 +265,8 @@ export function buildScene(model: ReplayModel, metadata: ReplayMetadata, roster:
     units: units.map(({ samples, slots: _slots, ...u }) => ({ ...u, track: flatten(compact(samples)) })),
     missiles: missiles.map(({ samples, ...m }) => ({ ...m, track: flatten(compact(samples)) })),
     shots: shotRows,
+    buildingDestructions: Array.from(destroyedBuildings, ([id, ms]): [number, number] => [r2(seconds(ms)), id])
+      .sort((a, b) => a[0] - b[0]),
     ammo,
     deaths: deaths.map(([t, k, v]) => [r2(t), k, v]),
     control,

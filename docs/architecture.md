@@ -43,6 +43,7 @@ public/maps/<地图>/   map.json、minimap.jpg、terrain-heights.bin、terrain-c
 | `02 18` UnitGetCriticalEffect | 瞄准、装填、光学和机动四项完整等级，空字符串表示全部恢复。出生描述的重复字段 17 提供初始状态 |
 | `02 64` 组件消息 101 | 开火：射手、弹药、目标单位或目标点 |
 | `00 51` 消息 3 | 目标区归属变化 |
+| `00 54` 建筑摧毁 | 字段 1 为有符号 int32 建筑编号。同一编号首次摧毁时楼体变暗并以 60% 不透明度显示，仍可驻守。`00 53` 仅记录受损 |
 
 整理时的几条规则：
 
@@ -56,6 +57,10 @@ public/maps/<地图>/   map.json、minimap.jpg、terrain-heights.bin、terrain-c
 
 轨迹、开火、击毁与占领可对照 BAX 的 `bax replay-scene` 输出。
 
+建筑编号由 Unity 实例根节点的位置和朝向生成。渲染器在地图载入后按编号匹配建筑，跳过无法唯一定位的实例。回放 10007718 在 04:05.04 同时摧毁 Foxtrot 附近的五个建筑实例，可用来核对楼体变色和回退后的颜色恢复。05:05.74，一队 Ognemetchiki 进入其中一栋，楼体显示驻守方颜色。
+
+BAX 的 Rust 场景导出也包含 `buildingDestructions`。旧场景文件缺省为空列表。
+
 ## 地图资源包
 
 `maps/index.json` 列出每张地图的游戏场景名、目录名、尺寸，以及是否有三维地形。每张地图的 `map.json` 给出：
@@ -64,5 +69,7 @@ public/maps/<地图>/   map.json、minimap.jpg、terrain-heights.bin、terrain-c
 - `objectives`：目标区编号、名称与轮廓。
 - `layouts`：开局布局，`matchmaking` 为排位，其余按双方人数（如 `"2v2"`）。
 - `heights`：高度网格的列数、行数、间距（30 米）、原点和缩放。`terrain-heights.bin` 是小端 int16，单位分米，第 0 行在北边。
+
+`roads` 指向压缩的路面三角网格。导出脚本 `scripts/export-roads.py` 读取游戏场景里的道路、桥面及机场铺装网格，用地表分类轮廓补齐其余路段和停机坪。网格沿地形三角形边界切分，显示时与地形共享高程、林冠、光照及主题。脚本的 `--svg-out` 参数可单独导出补绘的轮廓。
 
 高度场地图通过 buildings.glb 载入各建筑模板的位置、旋转与缩放。每个模板一次实例化绘制。地表着色使用原生 3 米分类图，远景用 mipmap 过滤；像素坐标的原点位于地图西北角。
