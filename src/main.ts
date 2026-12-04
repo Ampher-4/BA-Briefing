@@ -40,8 +40,61 @@ themeSelect.onchange = () => {
   if (!theme) return;
   viewer.setTheme(theme);
   viewer.setPalette(teamPalette(theme));
+  void gallery?.then(g => g.setTheme(theme));
   localStorage.setItem(THEME_KEY, theme.id);
 };
+
+// ---------------------------------------------------------------- 单位模型图鉴
+
+// 顶栏「单位模型」打开，盖在回放上；地址带 ?models 时直接打开。打开时暂停回放，关上后接着播
+const modelsButton = $<HTMLButtonElement>("models-open");
+let gallery: Promise<import("./unit-gallery").UnitGallery> | null = null;
+let galleryOpen = false;
+let resumeAfterGallery = false;
+
+function galleryUrl(on: boolean) {
+  const params = new URLSearchParams(location.search);
+  if (on) params.set("models", ""); else params.delete("models");
+  const search = params.toString().replace(/(^|&)models=(?=&|$)/, "$1models");
+  history.replaceState(null, "", `${location.pathname}${search ? `?${search}` : ""}${location.hash}`);
+}
+
+async function setGallery(on: boolean) {
+  if (on === galleryOpen) return;
+  galleryOpen = on;
+  modelsButton.setAttribute("aria-pressed", String(on));
+  document.body.classList.toggle("models-open", on);
+  galleryUrl(on);
+  if (on) {
+    resumeAfterGallery = viewer.isPlaying;
+    if (resumeAfterGallery) viewer.setPlaying(false);
+    window.scrollTo({ top: 0 });
+  } else {
+    if (resumeAfterGallery) viewer.setPlaying(true);
+    if (document.activeElement?.closest("#unit-gallery")) modelsButton.focus();
+    if (!gallery) return;
+  }
+  try {
+    gallery ??= import("./unit-gallery").then(module =>
+      module.mountUnitGallery(document.body, replayThemes.find(t => t.id === themeSelect.value) ?? initialTheme, () => void setGallery(false)));
+    (await gallery).show(galleryOpen);
+  } catch {
+    gallery = null;
+    if (galleryOpen) void setGallery(false);
+    showStatus("单位模型加载失败，请重试。", true);
+  }
+}
+
+modelsButton.onclick = () => void setGallery(!galleryOpen);
+// 图鉴打开时，回放的空格、方向键和 F1 不生效；Esc 关上图鉴
+window.addEventListener("keydown", e => {
+  if (!galleryOpen) return;
+  if (e.key === "Escape") { e.preventDefault(); void setGallery(false); return; }
+  if (e.code === "Space" || e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "F1") {
+    e.stopPropagation();
+    if (e.key === "F1") e.preventDefault();
+  }
+}, true);
 
 // ---------------------------------------------------------------- 导入
 
@@ -77,6 +130,7 @@ async function open(source: File | SceneFile) {
   const importing = source instanceof File;
   if (importing) {
     $<HTMLDialogElement>("trail-dialog").close();
+    void setGallery(false);
     showcaseDownload.abort();
     if (loadingShowcase) viewer.clear(EMPTY);
     busy = true;
@@ -228,4 +282,5 @@ $("trail-open").onclick = async () => {
   }
 };
 
+if (new URLSearchParams(location.search).has("models")) void setGallery(true);
 void openShowcase();

@@ -4,7 +4,7 @@
 // 场景坐标为 (Unity X, Unity Y, −Unity Z)；时间为开战（FightStatistic.StartTime）后的秒数，按出生记录逐场对齐回放流的时钟。
 
 import type { SceneFile } from "../replay";
-import type { UnitClass } from "../replay/unit-class";
+import { unitClass } from "../replay/unit-class";
 import { ammoTable, unitTable } from "./tables";
 import { variantName } from "./variants";
 import { alignStatus, initialStatus, readComponentFrame, readStatusFrame } from "./unit-status";
@@ -35,18 +35,8 @@ export interface ReplayRoster { players: { id: number; name?: string; teamSide: 
 
 // ---------------------------------------------------------------- 分类
 
-/** 兵种：与 BAX 的 bax-core UnitClass::of 相同的 (CategoryType, Role) 规则。 */
-export function unitClass(category: number | null, role: number | null): UnitClass {
-  switch (category) {
-    case 0: return "recon";
-    case 1: return "infantry";
-    case 2: return role === 11 ? "tank" : role === 10 || role === 13 ? "ifv" : "transport";
-    case 3: return role === 14 ? "supply" : role === 15 || role === 16 ? "airDefense" : "artillery";
-    case 5: return "helicopter";
-    case 6: return "jet";
-    default: return "other";
-  }
-}
+/** 兵种规则在 src/replay/unit-class.ts，图鉴也用它。 */
+export { unitClass };
 
 // ---------------------------------------------------------------- 整理
 

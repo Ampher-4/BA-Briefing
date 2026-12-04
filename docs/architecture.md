@@ -24,6 +24,7 @@ public/maps/<地图>/   map.json、minimap.jpg、terrain-heights.bin、terrain-c
 | 路径 | 内容 |
 |---|---|
 | `index.html`、`src/main.ts`、`src/style.css` | 页面外壳：顶栏、右侧栏、拖放 |
+| `src/unit-gallery.ts`、`src/unit-gallery.css` | 单位模型图鉴，从顶栏「单位模型」打开，首次打开时才加载。读取 `src/import/tables.json`，列出每个模型对应的单位 |
 | `src/import/` | 回放导入。只在 Web Worker 里加载，单位表和解码代码不进页面主包 |
 | `src/replay/` | 回放渲染器，从 BAX 同步（见 [CONTRIBUTING.md](../CONTRIBUTING.md)） |
 | `public/maps/` | 地图资源包，从 BAX 同步 |

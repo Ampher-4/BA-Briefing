@@ -52,7 +52,10 @@ code { font: 11px var(--mono); color: var(--soft); overflow-wrap: anywhere; }
 .brand > span:last-child { font-weight: 400; font-size: 13px; color: var(--soft); letter-spacing: 0.5px; overflow: hidden; text-overflow: ellipsis; }
 .mark { width: 18px; height: 16px; flex: none; background: var(--accent); clip-path: polygon(0 100%, 37% 0, 62% 0, 25% 100%, 39% 100%, 77% 0, 100% 0, 62% 100%); }
 .sep { width: 1px; height: 18px; flex: none; background: var(--border); }
-.theme { margin-left: auto; color: var(--soft); display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.bar-button { margin-left: auto; flex: none; background: none; color: var(--soft); border: 1px solid var(--border); border-radius: 4px; padding: 4px 10px; white-space: nowrap; }
+.bar-button:hover { color: var(--fg); border-color: rgb(255 255 255 / 0.2); }
+.bar-button[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
+.theme { color: var(--soft); display: flex; align-items: center; gap: 8px; white-space: nowrap; }
 .repo { color: var(--soft); text-decoration: none; border: 1px solid var(--border); border-radius: 4px; padding: 4px 10px; }
 .repo:hover { color: var(--fg); border-color: rgb(255 255 255 / 0.2); }
 

@@ -8,7 +8,7 @@
 | `public/maps/` | BAX 的 `public/replay-maps/`（`tools/replay-maps/pack_maps.py` 生成） | 同上 |
 | `src/import/tables.json`、`variants.json` | BAX 的 `replay-tables.json`、`unit-variants.json`（由 BA-Units 生成） | 同上；`variants.json` 由同步脚本精简 |
 | `src/import/*.ts` | 本仓库；与 BAX 的 `crates/bax-engine/src/replay_scene.rs` 是同一套规则 | 两边一起改，测试期望值保持一致 |
-| `src/main.ts`、`src/style.css`、`index.html` | 本仓库 | 直接改 |
+| `src/main.ts`、`src/style.css`、`index.html`、`src/unit-gallery.*` | 本仓库 | 直接改。单位模型图鉴的卡片与 BAX 预览页 `dev/replay.html?tab=models` 同源，改动后同步到 BAX |
 
 同步脚本默认 BAX 在同级目录（`../BAX`），也可以传路径：`node scripts/sync-from-bax.mjs D:\src\BAX`。
 
