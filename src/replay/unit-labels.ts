@@ -160,7 +160,7 @@ export class UnitLabels {
       const p = stage.toScreen(anchor);
       if (!p) continue;
       const selected = data.id === units.selected;
-      const scale = selected ? labelScale : Math.min(labelScale, Math.max(0.45, 1.5 / stage.worldPerPixel));
+      const scale = Math.min(labelScale, Math.max(0.45, 1.5 / stage.worldPerPixel));
       const x = Math.round(p.x), y = Math.round(p.y + 25 * scale);
       const badge: Badge = { entity: data, selected, x, y, scale, left: x - 28 * scale, right: x + 28 * scale, top: y - 44 * scale, bottom: y };
       if (!fits(badge)) continue;
