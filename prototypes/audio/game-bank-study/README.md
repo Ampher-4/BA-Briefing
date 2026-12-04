@@ -23,11 +23,11 @@ python prototypes/audio/game-bank-study/render.py .local/game-sfx-study/sources 
 
 ## 项目预览
 
-在本地运行 `npm run dev`，打开开发服务器的 `/?audio-preview`。可直接跳到 Central Village 的地面交火、导弹交战和火炮落点，或展开「逐项试听」分别听 13 种声音。点选、主炮、占领沿用上轮通过的版本。旋翼和履带没有进入战斗音效包。
+在本地运行 `npm run dev`，打开开发服务器的 `/?audio-preview`。四个片段展示 Central Village 对局中的航弹、核爆、履带行进与旋翼掠过。播放中可滚轮缩放或平移镜头。单音区可在 250、1,500、6,000 米的虚拟听距反复播放同一个采样。
 
-回放器与 BAX 共用 `src/replay-soundbank/combat.ogg` 和 `bank.json`。声音来自本机游戏的短采样，重新塑形后合并为一个 48 kHz Opus 文件，音效之间有静音间隔。射手或目标在屏幕中的位置决定左右声像。落点随回放的示意弹道或导弹实际轨迹，击毁来自独立的击毁记录。
+网页与 BAX 共用 17 种回放音效，音频保存在 `src/replay-soundbank/combat.ogg`，索引为 `bank.json`。正交与透视采用相同取景下的听距。距离增加时，声音变轻、高频逐渐衰减，靠近画面边缘的声源可平滑移出镜头。旋翼比履带传得远，核爆的低频尾声保留最久。点选和占领维持原有响度。行进声按回放轨迹播放，履带与旋翼各留一个最清楚的声源，停车、暂停或跳播时淡出。
 
-重做音效包时，按首轮的来源表和 `pack_combat.py` 中的 `VOICES` 从游戏库导出同名 WAV。第一条命令重建上轮定稿的点选、主炮和占领声，第二条只把这三种和新增的十种打入项目。以下命令在 BA-Briefing 根目录运行，需要 NumPy、SciPy 和 FFmpeg。最后一个参数可指定 BAX 的 `src/replay-soundbank`。
+重做音效包时，按首轮的来源表和 `pack_combat.py` 中的 `VOICES` 从游戏库导出同名 WAV。履带和旋翼来自 `SFX_Unit.bank` 的 `BA_SFX_TRACKS_Heavy_1` 和 `BA_SFX_UH60_Rotor_Close`。以下命令在 BA-Briefing 根目录运行，需要 NumPy、SciPy 和 FFmpeg。
 
 ```powershell
 python prototypes/audio/game-bank-study/render.py .local/game-sfx-study/sources .local/game-sfx-study/v2
