@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { DataTexture, InstancedMesh, Matrix4 } from "three";
+import { Color, DataTexture, InstancedMesh, Matrix4, ShaderMaterial, Vector3 } from "three";
 import { expect, test } from "vitest";
 
 import { coverMap } from "../src/replay/cover";
@@ -61,47 +61,43 @@ test("all road meshes are indexed triangles inside the map and drape over the su
   }
 });
 
-test("a recorded building sinks, stops accepting garrisons and returns on rewind", async () => {
+test("destruction darkens only the recorded instance and keeps it available for later garrisons", async () => {
   const bytes = await read("central-village/buildings.glb");
   const terrain = heightfieldTerrain(lightUniforms(briefingTheme), briefingTheme, {
     bounds: { xmin: 0, xmax: 9000, zmin: -9000, zmax: 0 }, segments: 2, heightAt: () => 100,
     map: new DataTexture(), templates: await loadBuildingTemplates(Uint8Array.from(bytes).buffer),
   });
   const batches = terrain.root.children.filter((obj): obj is InstancedMesh => obj instanceof InstancedMesh);
-  const original = batches.map(b => b.instanceMatrix.array.slice());
-  const sample = (t: number) => {
+  const id = -620688562, time = 245.04;
+  terrain.setBuildingDestructions([[time + 10, id], [time, id]]);
+  const recorded = batches.flatMap(batch => Array.from(batch.geometry.getAttribute("destroyedAt").array)
+    .flatMap((at, index) => Number.isFinite(at) ? [{ at, batch, index }] : []));
+  expect(recorded).toHaveLength(1);
+  const [{ at, batch, index }] = recorded;
+  expect(at).toBe(Math.fround(time));
+  const placement = new Matrix4();
+  batch.getMatrixAt(index, placement);
+  const center = batch.geometry.boundingBox!.getCenter(new Vector3()).applyMatrix4(placement);
+  const buildingHere = () => terrain.buildingAt(center.x, center.y, center.z);
+  const building = buildingHere();
+  expect(building).toBeGreaterThanOrEqual(0);
+
+  for (const t of [time - 1, time, time + 20, time - 1]) {
     terrain.sampleBuildings(t);
-    return batches.flatMap((batch, b) => {
-      const changes: { source: Matrix4; current: Matrix4 }[] = [];
-      for (let i = 0; i < batch.count; i++) {
-        const current = new Matrix4(), source = new Matrix4().fromArray(original[b], 16 * i);
-        batch.getMatrixAt(i, current);
-        if (!source.equals(current)) changes.push({ source, current });
-      }
-      return changes;
-    });
-  };
-  const midFloor = (id: number) => {
-    const f = terrain.building(id)!;
-    return terrain.buildingAt(f.x, (f.top + f.base) / 2, f.z);
-  };
-  const garrisonable = Array.from({ length: terrain.buildings }, (_, i) => i).filter(i => midFloor(i) === i);
-  const id = -620688562;
-  terrain.setBuildingDestructions([[245.04, id]]);
-  expect(sample(244)).toHaveLength(0);
-  sample(245.04);
-  const evicted = garrisonable.filter(i => midFloor(i) !== i);
-  expect(evicted).toHaveLength(1);
-  const mid = sample(245.64);
-  expect(mid).toHaveLength(1);
-  expect(mid[0].current.elements[13]).toBeLessThan(mid[0].source.elements[13]);
-  expect(mid[0].current.determinant()).toBeGreaterThan(0);
-  expect(sample(247)[0].current.determinant()).toBe(0);
-  expect(sample(245.64)).toEqual(mid);
-  expect(sample(244)).toHaveLength(0);
-  expect(midFloor(evicted[0])).toBe(evicted[0]);
-  sample(247);
+    expect((batch.material as ShaderMaterial).uniforms.uReplayTime.value).toBe(t);
+    const current = new Matrix4();
+    batch.getMatrixAt(index, current);
+    expect(current.equals(placement)).toBe(true);
+    expect(buildingHere()).toBe(building);
+  }
+  terrain.sampleBuildings(time + 20);
+  terrain.setGarrisons(new Map([[building, new Color(0x3388ff)]]));
+  expect(batch.geometry.getAttribute("garrison").getW(index)).toBe(1);
+  terrain.setGarrisons(new Map());
+  expect(batch.geometry.getAttribute("garrison").getW(index)).toBe(0);
+  expect(batch.geometry.getAttribute("destroyedAt").getX(index)).toBe(at);
+
   terrain.setBuildingDestructions([]);
-  expect(sample(247)).toHaveLength(0);
+  expect(batch.geometry.getAttribute("destroyedAt").getX(index)).toBe(Infinity);
   terrain.dispose();
 });

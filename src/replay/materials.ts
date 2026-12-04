@@ -182,8 +182,11 @@ export function projectileMaterial(light: LightUniforms, theme: ReplayTheme, kin
 
 const buildingVertex = /* glsl */ `
 attribute vec4 garrison;
+attribute float destroyedAt;
+uniform float uReplayTime;
 varying vec3 vNormal;
 varying vec4 vGarrison;
+varying float vBrightness;
 void main() {
   mat4 model = modelMatrix;
   #ifdef USE_INSTANCING
@@ -192,6 +195,7 @@ void main() {
   vec4 world = model * vec4(position, 1.0);
   vNormal = normalize(mat3(model) * normal);
   vGarrison = garrison;
+  vBrightness = mix(1.0, 0.8, step(destroyedAt, uReplayTime));
   gl_Position = projectionMatrix * viewMatrix * world;
 }`;
 
@@ -202,6 +206,7 @@ uniform vec3 uRoof;
 uniform float uTint;
 varying vec3 vNormal;
 varying vec4 vGarrison;
+varying float vBrightness;
 void main() {
   vec3 n = normalize(vNormal);
   vec3 base = mix(uSide, uRoof, smoothstep(0.55, 0.9, n.y));
@@ -209,7 +214,7 @@ void main() {
   // 有步兵驻守：墙面向玩家色染一层，屋顶更亮，远看也能认出是哪一方占着；亮度与全息单位的填充相当
   vec3 held = lit(vGarrison.rgb, n) * mix(0.95, 1.25, smoothstep(0.55, 0.9, n.y));
   color = mix(color, held, vGarrison.a * uTint);
-  gl_FragColor = vec4(color, 1.0);
+  gl_FragColor = vec4(color * vBrightness, 1.0);
   #include <colorspace_fragment>
 }`;
 
@@ -217,6 +222,7 @@ export function buildingMaterial(light: LightUniforms, theme: ReplayTheme) {
   const m = new ShaderMaterial({
     uniforms: {
       ...light,
+      uReplayTime: { value: 0 },
       uSide: { value: new Color(theme.buildings.side) },
       uRoof: { value: new Color(theme.buildings.roof) },
       uTint: { value: theme.garrison.tint },

@@ -110,7 +110,6 @@ const triangles = (g: BufferGeometry) => (g.index ? g.index.count : g.getAttribu
 // ---------------------------------------------------------------- 建筑
 
 const CELL = 64;
-export const BUILDING_SINK_SECONDS = 1.2;
 const float = new Float32Array(1), bits = new Int32Array(float.buffer);
 function floatHash(value: number) {
   float[0] = value || 0;
@@ -131,6 +130,7 @@ interface Batch {
   geometry: BufferGeometry;
   mesh: InstancedMesh;
   garrison: InstancedBufferAttribute;
+  destroyedAt: InstancedBufferAttribute;
   matrices: Matrix4[];
   outline: InstancedMesh | null;
 }
@@ -144,9 +144,6 @@ class BuildingSet {
   private outlineMaterial = buildingOutlineMaterial();
   private lit = new Set<number>();
   private networkIds = new Map<number, number>();
-  private collapses: { id: number; t: number; progress: number; depth: number }[] = [];
-  private destroyed = new Set<number>();
-  private moving = new Matrix4();
   private signature = "";
   triangles = 0;
 
@@ -158,7 +155,9 @@ class BuildingSet {
     geometry.computeBoundingBox();
     const box = geometry.boundingBox!;
     const garrison = new InstancedBufferAttribute(new Float32Array(matrices.length * 4), 4).setUsage(DynamicDrawUsage);
+    const destroyedAt = new InstancedBufferAttribute(new Float32Array(matrices.length).fill(Infinity), 1);
     geometry.setAttribute("garrison", garrison);
+    geometry.setAttribute("destroyedAt", destroyedAt);
     const mesh = new InstancedMesh(geometry, this.material, matrices.length);
     const batch = this.batches.length;
     const center = new Vector3(), low = new Vector3(), high = new Vector3();
@@ -191,7 +190,7 @@ class BuildingSet {
     });
     mesh.computeBoundingSphere();
     this.root.add(mesh);
-    this.batches.push({ geometry, mesh, garrison, matrices, outline: null });
+    this.batches.push({ geometry, mesh, garrison, destroyedAt, matrices, outline: null });
     this.triangles += triangles(geometry) * matrices.length;
   }
 
@@ -199,7 +198,6 @@ class BuildingSet {
     const list = this.grid.get(Math.floor(x / CELL) * 100003 + Math.floor(z / CELL));
     if (!list) return -1;
     for (const id of list) {
-      if (this.destroyed.has(id)) continue;
       const f = this.footprints[id];
       if (y < f.base + 1.5 || y > f.top + 3) continue;
       const dx = x - f.x, dz = z - f.z;
@@ -208,10 +206,12 @@ class BuildingSet {
     return -1;
   }
 
-  setDestructions(events: [number, number][], height: (x: number, z: number) => number) {
-    this.sample(-Infinity); // A second replay can reuse the same terrain.
-    this.collapses = [];
-    const first = new Map<number, number>();
+  setDestructions(events: [number, number][]) {
+    // 同一张地形可以载入另一场对局。没有摧毁事件的实例始终显示原色。
+    for (const { destroyedAt } of this.batches) {
+      destroyedAt.array.fill(Infinity);
+      destroyedAt.needsUpdate = true;
+    }
     for (const [t, hash] of events) {
       // Rotation normalization in the GLB and Unity's float trig can differ by three
       // float32 ULPs. Accept only a unique placement across the entire interval.
@@ -222,33 +222,10 @@ class BuildingSet {
         if (candidate < 0 || id !== undefined) { id = undefined; break; }
         id = candidate;
       }
-      if (id !== undefined) first.set(id, Math.min(t, first.get(id) ?? Infinity));
-    }
-    for (const [id, t] of first) {
-      const f = this.footprints[id];
-      let low = Math.min(f.base, height(f.x, f.z));
-      for (const u of [-f.hx, f.hx]) for (const v of [-f.hz, f.hz]) {
-        low = Math.min(low, height(f.x + u * f.ux + v * f.vx, f.z + u * f.uz + v * f.vz));
-      }
-      this.collapses.push({ id, t, progress: -1, depth: f.top - low + 4 });
-    }
-  }
-
-  sample(time: number) {
-    for (const event of this.collapses) {
-      const progress = time < event.t ? -1 : Math.min(1, (time - event.t) / BUILDING_SINK_SECONDS);
-      if (progress === event.progress) continue;
-      if (progress < 0) this.destroyed.delete(event.id); else this.destroyed.add(event.id);
-      event.progress = progress;
-      const ref = this.refs[event.id], batch = this.batches[ref.batch];
-      this.moving.copy(batch.matrices[ref.index]);
-      if (progress === 1) {
-        this.moving.makeScale(0, 0, 0);
-      } else if (progress > 0) {
-        this.moving.elements[13] -= event.depth * progress * progress;
-      }
-      batch.mesh.setMatrixAt(ref.index, this.moving);
-      batch.mesh.instanceMatrix.needsUpdate = true;
+      if (id === undefined) continue;
+      const { batch, index } = this.refs[id];
+      const times = this.batches[batch].destroyedAt;
+      times.setX(index, Math.min(t, times.getX(index)));
     }
   }
 
@@ -338,8 +315,8 @@ function finishTerrain(
     height,
     buildings: set.footprints.length,
     get triangles() { return groundTriangles + roadTriangles + set.triangles; },
-    setBuildingDestructions: events => set.setDestructions(events, surfaceHeight),
-    sampleBuildings: time => set.sample(time),
+    setBuildingDestructions: events => set.setDestructions(events),
+    sampleBuildings: time => { houses.material.uniforms.uReplayTime.value = time; },
     async addRoads(bytes) {
       const geometry = await roadGeometry(bytes, bounds, surfaceHeight);
       const material = ground.roadMaterial();
