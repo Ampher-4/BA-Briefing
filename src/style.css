@@ -80,6 +80,7 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 300px; min-height: 0
 .audio-actions button:hover { border-color: var(--accent); }
 .audio-actions button:disabled { color: var(--muted); cursor: default; }
 .audio-library { margin-top: 9px; color: var(--soft); }
+.audio-distance { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 14px 0 7px; color: var(--soft); }
 .audio-library summary { width: fit-content; cursor: pointer; }
 .audio-library .audio-actions { margin-top: 8px; gap: 5px; }
 .audio-library button { padding: 3px 6px; color: var(--fg); }

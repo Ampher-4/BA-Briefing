@@ -23,6 +23,8 @@ VOICES = [
     ("hit", "SFX_Impact_120-130_Unit_5", .24, (380, 2450), .026, (695, 345), .038, -22),
     ("airburst", "SFX_Expl_MISSILE_AA_A2A_A2G_Large_Close1", .36, (310, 2600), .060, (302, 132), .058, -20),
     ("destroy", "SFX_UnitExplosion_Metal_Close5", .79, (105, 2050), .085, (177, 63), .145, -16),
+    ("bomb", "SFX_Explosion_Cruise_Ballistic_Big_Close_1", 1.15, (55, 1550), .15, (148, 48), .24, -16),
+    ("nuclear", "SFX_Expl_Nuke_Close1_1_1", 3.7, (42, 1200), .36, (112, 44), .56, -15),
 ]
 
 
@@ -57,12 +59,33 @@ def shape(sources, spec):
     elif key == "destroy":
         debris = mode(t, 292, .003, .066) + .43 * mode(t, 673, .002, .042)
         dry += .46 * delay(debris, .072) + .28 * delay(debris, .150)
+    elif key == "bomb":
+        dry += .38 * delay(body, .092) + .21 * delay(band(grain, 90, 530) * np.exp(-t / .17), .17)
+    elif key == "nuclear":
+        # A second, darker swell and a long fading rumble separate it from ordinary impacts.
+        rumble = band(grain, 38, 360) * (1 - np.exp(-t / .13)) * np.exp(-t / .80)
+        dry += .70 * delay(body, .27) + .77 * delay(rumble, .35) + .25 * delay(rumble, .79)
     stereo = edges(pan(dry), .002, .028)
     return stereo * min(10 ** (db / 20) / audition_level(stereo), .65 / np.max(abs(stereo)))
 
 
-def weapon_groups(database):
-    data = json.loads(database.read_bytes())
+def movement_loop(sources, stem, seconds, bounds, pulse, level):
+    n, overlap = round(seconds * RATE), round(.14 * RATE)
+    t = np.arange(n + overlap) / RATE
+    original = read_source(sources / (stem + ".wav")).mean(axis=1)
+    grain = band(original[RATE:RATE + len(t)], *bounds)
+    grain /= max(np.percentile(abs(grain), 96), 1e-7)
+    cycle = .5 + .5 * np.cos(2 * np.pi * pulse * t)
+    body = np.sin(2 * np.pi * round(81 * seconds) * t / seconds)
+    dry = (.66 * grain + .26 * body) * (.53 + .47 * cycle ** 3)
+    # Wrap the next section into the head so the sprite can loop without a volume dip.
+    blend = .5 - .5 * np.cos(np.linspace(0, np.pi, overlap))
+    dry[:overlap] = dry[n:] * (1 - blend) + dry[:overlap] * blend
+    stereo = pan(dry[:n])
+    return stereo * min(10 ** (level / 20) / audition_level(stereo), .55 / np.max(abs(stereo)))
+
+
+def weapon_groups(data):
     weapons = {w["Id"]: str(w["AudioPreset"]).upper() for w in data["Weapons"]}
     groups = defaultdict(set)
     for link in data["WeaponAmmunitions"]:
@@ -88,6 +111,8 @@ def main():
     clips = {key: read_source(args.approved / (stem + ".wav")) for key, stem in
              [("select", "01-unit-select"), ("mainGun", "03-main-gun"), ("capture", "04-capture")]}
     clips.update((spec[0], shape(args.sources, spec)) for spec in VOICES)
+    clips["tracks"] = movement_loop(args.sources, "BA_SFX_TRACKS_Heavy_1", 1.5, (85, 1340), 12, -24)
+    clips["rotor"] = movement_loop(args.sources, "BA_SFX_UH60_Rotor_Close", 1.75, (55, 880), 16, -23)
     audio, regions, cursor = [], {}, 0
     pad = np.zeros((round(.05 * RATE), 2))
     for key, samples in clips.items():
@@ -100,7 +125,11 @@ def main():
         subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-y", "-i", str(wav), "-map_metadata", "-1",
                         "-c:a", "libopus", "-b:a", "104k", "-vbr", "on", "-frame_duration", "10",
                         str(args.out / "combat.ogg")], check=True)
-    descriptor = {"clips": regions, "ammo": weapon_groups(args.database)}
+    data = json.loads(args.database.read_bytes())
+    mobility = {m["Id"]: m["Name"] for m in data["Mobility"]}
+    tracked = {p["UnitId"] for p in data["UnitPropulsions"] if mobility[p["MobilityId"]].startswith("Tracks ")}
+    nuclear = [a["Id"] for a in data["Ammunitions"] if (a["AudioPreset"] or "").endswith("_Explosion_Nuke")]
+    descriptor = {"clips": regions, "ammo": weapon_groups(data), "tracked": sorted(tracked), "nuclear": sorted(nuclear)}
     (args.out / "bank.json").write_text(json.dumps(descriptor, separators=(",", ":")) + "\n", encoding="utf-8")
 
 

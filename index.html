@@ -21,7 +21,11 @@
         <section id="audio-preview" hidden aria-labelledby="audio-title">
           <h2 id="audio-title">音效预览</h2>
           <div class="audio-actions" id="audio-chapters"></div>
-          <details class="audio-library"><summary>逐项试听</summary><div class="audio-actions" id="audio-clips"></div></details>
+          <label class="audio-distance">单音试听距离
+            <select id="audio-distance"><option value="250">近 · 250 米</option><option value="1500">中 · 1,500 米</option><option value="6000">远 · 6,000 米</option></select>
+          </label>
+          <div class="audio-actions" id="audio-new-clips"></div>
+          <details class="audio-library"><summary>其他音效与片段</summary><div class="audio-actions" id="audio-other-chapters"></div><div class="audio-actions" id="audio-clips"></div></details>
           <p class="note" id="audio-note" role="status" hidden></p>
         </section>
         <section aria-labelledby="showcase-title">
