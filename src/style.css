@@ -131,6 +131,34 @@ dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; m
 dt { color: var(--muted); }
 dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .controls p { color: var(--soft); font-size: 12px; line-height: 1.7; }
+.trail-button, #trail-dialog button { background: var(--surface-2); border: 1px solid var(--border); border-radius: 5px; padding: 7px 12px; }
+.trail-button:hover, #trail-dialog button:hover { border-color: var(--accent); }
+#trail-open { width: 100%; margin-top: 12px; color: var(--accent); }
+#trail-dialog { width: 97vw; height: 95dvh; max-width: 100vw; max-height: 100dvh; padding: 0; color: var(--fg); background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
+#trail-dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
+#trail-dialog::backdrop { background: rgb(3 7 12 / 82%); }
+#trail-dialog header, #trail-dialog label { display: flex; align-items: center; gap: 8px; }
+#trail-dialog header { padding: 8px 12px; border-bottom: 1px solid var(--border); }
+#trail-dialog h2 { font-size: 17px; margin-right: auto; }
+.trail-layout { display: flex; min-height: 0; min-width: 0; }
+#trail-stage { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
+#trail-overlay { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; }
+#trail-settings { width: 240px; padding: 14px; overflow: auto; border-left: 1px solid var(--border); }
+#trail-settings fieldset { border: 0; border-bottom: 1px solid var(--border); padding: 0 0 12px; margin: 0 0 12px; min-width: 0; }
+#trail-settings legend { color: var(--soft); margin-bottom: 8px; }
+#trail-settings label { margin: 7px 0; }
+#trail-settings input[type=range] { min-width: 40px; flex: 1; }
+#trail-dialog input { accent-color: var(--accent); }
+#trail-dialog output { min-width: 4ch; font-variant-numeric: tabular-nums; }
+#trail-save { color: var(--accent); }
+#trail-status:not(:empty) { margin-top: 8px; color: var(--soft); }
+@media (max-width: 680px) {
+  #trail-dialog { width: 100vw; height: 100dvh; border-radius: 0; }
+  #trail-dialog header { gap: 5px; padding: 6px; }
+  #trail-dialog button { padding: 6px 8px; }
+  .trail-layout { flex-direction: column; }
+  #trail-settings { width: 100%; max-height: 32dvh; border-left: 0; border-top: 1px solid var(--border); }
+}
 .legal { margin-top: auto; color: var(--muted); font-size: 11px; line-height: 1.6; }
 
 /* ---------------------------------------------------------------- 拖放 */
