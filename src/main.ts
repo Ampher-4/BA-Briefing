@@ -180,7 +180,7 @@ viewer.onChange = sync;
 $("trail-open").onclick = async () => {
   try {
     const { openTrailExport } = await import("./trail-export");
-    if (!busy && viewer.scene) openTrailExport(viewer, replayThemes.find(t => t.id === themeSelect.value) ?? initialTheme);
+    if (!busy && viewer.scene) await openTrailExport(viewer, replayThemes.find(t => t.id === themeSelect.value) ?? initialTheme);
   } catch {
     showStatus("轨迹图工具加载失败，请重试。", true);
   }

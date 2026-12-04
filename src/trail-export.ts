@@ -7,7 +7,7 @@ const get = <T extends HTMLElement>(id: string) => document.getElementById("trai
 const input = (id: string) => get<HTMLInputElement>(id);
 const select = (id: string) => get<HTMLSelectElement>(id);
 
-export function openTrailExport(viewer: ReplayViewer, theme: ReplayTheme) {
+export async function openTrailExport(viewer: ReplayViewer, theme: ReplayTheme) {
   const scene = viewer.scene, surface = viewer.surfaceSnapshot(), dialog = get<HTMLDialogElement>("dialog");
   if (!scene || !surface || dialog.open) return;
   const host = get("stage"), overlay = get<HTMLCanvasElement>("overlay");
@@ -155,7 +155,12 @@ export function openTrailExport(viewer: ReplayViewer, theme: ReplayTheme) {
       } finally { stage.endCapture(); }
     });
     syncView();
-    status.textContent = "弹药层包含记录的导弹轨迹和推算的射弹轨迹。";
+    if (surface.minimap) status.textContent = "正在载入轨迹图底图…";
+    const hasMinimap = await layers.minimapReady;
+    if (abort.signal.aborted || !dialog.open) return;
+    status.textContent = hasMinimap
+      ? "弹药层包含记录的导弹轨迹和推算的射弹轨迹。"
+      : "底图不可用，保存的 PNG 将使用当前地形。";
     save.disabled = false;
   } catch (error) {
     cleanup(); cleanup = () => {};

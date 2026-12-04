@@ -52,14 +52,22 @@ export function buildTrails(stage: ReplayStage, scene: ReplayScene, surface: Sur
   extent.expandByPoint(point.set(bounds.xmin, 0, bounds.zmin));
   extent.expandByPoint(point.set(bounds.xmax, 0, bounds.zmax));
   let closed = false;
-  if (minimap) {
-    new TextureLoader().load(minimap, texture => {
-      if (closed) { texture.dispose(); return; }
-      texture.colorSpace = SRGBColorSpace;
-      groundMaterial.map = texture;
-      groundMaterial.needsUpdate = true;
-      stage.invalidate();
-    }, undefined, () => { /* 地图缺少缩略图时仍显示高度场。 */ });
+  async function loadMinimap(url: string) {
+    let texture;
+    try {
+      texture = await new TextureLoader().loadAsync(url);
+    } catch {
+      return false;
+    }
+    if (closed) {
+      texture.dispose();
+      return false;
+    }
+    texture.colorSpace = SRGBColorSpace;
+    groundMaterial.map = texture;
+    groundMaterial.needsUpdate = true;
+    stage.invalidate();
+    return true;
   }
 
   const byPlayer = new Map<number, number[]>();
@@ -126,6 +134,7 @@ export function buildTrails(stage: ReplayStage, scene: ReplayScene, surface: Sur
   zones.material.opacity = 0.8;
   return {
     extent, units, missiles, fire, zones, labels, composite,
+    minimapReady: minimap ? loadMinimap(minimap) : Promise.resolve(false),
     dispose() {
       closed = true;
       composite.dispose();
