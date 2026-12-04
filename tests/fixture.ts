@@ -36,7 +36,26 @@ function spawn(key: string, net: number, player: number, descriptor: Uint8Array,
   return sized([0xd2, 0x00], b.data);
 }
 
-const unit = (id: number) => new Bytes().int(1, id).data;
+const unit = (id: number, health?: number) => {
+  const fields = new Bytes().int(1, id);
+  if (health !== undefined) fields.float(6, health);
+  return fields.data;
+};
+
+function unitValues(entries: [number, number, number][]) {
+  const frame = new Bytes().raw([1, 4]).varint(entries.length);
+  for (const [id, key, value] of entries) {
+    const vars = new Bytes().raw([0xa2, key, 4]).f32(value).data;
+    frame.varint(zigzag(id)).varint(vars.length).raw(vars);
+  }
+  return sized([0xdd, 0], frame.data);
+}
+
+function critical(id: number, json: string) {
+  const data = strToU8(json);
+  const body = new Bytes().varint(data.length).raw(data).raw([0, 0, 0, 0]).data;
+  return sized([2, 24], new Bytes().varint(zigzag(id)).varint(0).varint(body.length + 1).raw(body).data);
+}
 
 /** 弹药与目标包两层：{3: {1: {3: 弹药, 6: 目标, 5: 目标点}}}。 */
 function shotMessage(ammo: number, target: number | null, point: Xyz | null) {
@@ -79,7 +98,7 @@ export function stream() {
   const s = new Bytes();
   const record = (time: number, payload: Uint8Array) => s.bytes(1, new Bytes().int(2, time).bytes(3, payload).data);
   // 11 号玩家：BMP-3（可载 7 人）和一队摩托化步兵；12 号玩家：T-72B
-  record(ms(10), spawn("Unit", 20, 11, unit(3), [100, 10, 200]));
+  record(ms(10), spawn("Unit", 20, 11, unit(3, 18), [100, 10, 200]));
   record(ms(10), spawn("Unit", 21, 11, unit(60), [103, 10, 200]));
   record(ms(12), spawn("Unit", 30, 12, unit(9), [2000, 30, 200]));
   record(ms(12), spawn("Decal", 99, 12, unit(1), [0, 0, 0]));
@@ -89,6 +108,10 @@ export function stream() {
     record(ms(t), moves([[20, [bmp, 10, 200]], [21, t < 40 ? [103, 10, 200] : [bmp + 3, 10, 205]]]));
   }
   // T-72B 发射一枚炮射导弹打 BMP，导弹飞两秒后移除；随后炮击一个地点
+  record(ms(45), unitValues([[20, 1, 11.5], [99, 1, 1], [20, 5, 850]]));
+  record(ms(45), critical(20, '{"Mobility":2,"Targeting":0,"Loading":1,"Optics":0}'));
+  record(ms(48), critical(20, ""));
+  record(ms(49), unitValues([[20, 5, 0], [20, 1, 14]]));
   record(ms(50), spawn("Missile", 40, 12, missile(5, 30, 20), [2000, 33, 200]));
   record(ms(51), moves([[40, [1250, 25, 200]]]));
   record(ms(52), remove(40));

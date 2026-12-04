@@ -7,6 +7,8 @@ import type { SceneFile } from "../replay";
 import type { UnitClass } from "../replay/unit-class";
 import { ammoTable, unitTable } from "./tables";
 import { variantName } from "./variants";
+import { alignStatus, initialStatus, readComponentFrame, readStatusFrame } from "./unit-status";
+import type { UnitStatusTrack } from "../replay/unit-status";
 import { Fields, sizedPacket, transforms, vector, WireError } from "./wire";
 
 // ---------------------------------------------------------------- 压缩包里的 JSON
@@ -59,8 +61,8 @@ interface Entity {
   /** 回放毫秒与 Unity 坐标。 */
   track: [number, Xyz][];
   unit?: number;
-  /** 对局模型里 UnitInfos 的下标，用来查改型选项。 */
-  info?: number | null;
+  status?: UnitStatusTrack;
+  options?: number[];
   missile?: { ammo: number | null; source: number | null; target: number | null };
 }
 
@@ -78,6 +80,7 @@ export function buildScene(model: ReplayModel, metadata: ReplayMetadata, roster:
 
   const entities = new Map<number, Entity>();
   const offsets: number[] = [];
+  const statusOf = (net: number) => entities.get(net)?.status;
   const shots: { ms: number; shooter: number; ammo: number; target: number | null; point: Xyz | null }[] = [];
   const captures: { ms: number; zone: number; side: number | null; player: number; taken: boolean }[] = [];
 
@@ -101,11 +104,13 @@ export function buildScene(model: ReplayModel, metadata: ReplayMetadata, roster:
       if (key === "Unit") {
         const instance = instances[String(net)];
         if (!instance) throw new WireError("回放里的单位不在对局模型中");
-        const unit = instance.InfoIndex == null ? undefined : infos[instance.InfoIndex]?.UnitId;
-        if (unit === undefined) throw new WireError("回放里的单位缺少型号");
+        const info = instance.InfoIndex == null ? undefined : infos[instance.InfoIndex];
+        if (!info || info.UnitId === undefined) throw new WireError("回放里的单位缺少型号");
+        const unit = info.UnitId;
         if (unit !== descriptor.int(1) || player !== instance.ClientId) throw new WireError(`回放里的单位 ${net} 与对局模型不符`);
         entity.unit = unit;
-        entity.info = instance.InfoIndex;
+        entity.options = info.Options ?? [];
+        entity.status = initialStatus(descriptor, unit, entity.options, ms);
         const spawn = stats.Data?.[String(player)]?.UnitData?.[String(net)]?.SpawnTime;
         if (spawn) offsets.push(ms - (spawn - start) * 1000);
       } else {
@@ -114,6 +119,10 @@ export function buildScene(model: ReplayModel, metadata: ReplayMetadata, roster:
       }
       // 同一编号再次出生时替换原记录，但保持原来的先后顺序（Map 的 set 不改变已有键的位置）
       entities.set(net, entity);
+    } else if (a === 0xdd && b === 0x00) {
+      readStatusFrame(payload, ms, statusOf);
+    } else if (a === 0x02 && b === 0x18) {
+      readComponentFrame(payload, ms, statusOf);
     } else if (a === 214) {
       for (const [net, change] of transforms(payload)) {
         const entity = entities.get(net);
@@ -168,7 +177,8 @@ export function buildScene(model: ReplayModel, metadata: ReplayMetadata, roster:
     const end = e.end === null ? null : r2(seconds(e.end));
     if (e.unit !== undefined) {
       const row = unitTable.get(e.unit);
-      const variant = variantName(e.unit, (e.info == null ? undefined : infos[e.info]?.Options) ?? []);
+      const variant = variantName(e.unit, e.options ?? []);
+      const status = e.status && alignStatus(e.status, seconds);
       units.push({
         id: e.id, player: e.player, unit: e.unit,
         kind: unitClass(row?.category ?? null, row?.role ?? null),
@@ -177,6 +187,8 @@ export function buildScene(model: ReplayModel, metadata: ReplayMetadata, roster:
         foot: row?.type === 2,
         type: row?.type ?? null, role: row?.role ?? null,
         born, end, death: deathOf.get(e.id) ?? null, track: [], carried: [],
+        ...(status && { status }),
+        ...(e.options?.length ? { options: e.options } : {}),
         samples, slots: row?.slots ?? 0,
       });
     } else if (e.missile) {

@@ -8,6 +8,7 @@ import { readArchive } from "../src/import/archive";
 import { unitClass } from "../src/import/scene";
 import { Reader, sizedPacket } from "../src/import/wire";
 import { archive, MATCH } from "./fixture";
+import { statusAt } from "../src/replay/unit-status";
 
 const scene = () => readArchive(archive());
 
@@ -36,6 +37,28 @@ describe("readArchive", () => {
     expect(bmp.track.slice(4, 8)).toEqual([15.5, 100, 10, -200]); // 场景 z 是 −Unity z
     expect([squad.kind, squad.foot, squad.type]).toEqual(["infantry", true, 2]);
     expect([tank.kind, tank.name, tank.track]).toEqual(["tank", "T-72B", [12.5, 2000, 30, -200]]);
+  });
+
+  test("unit status follows the instance clock through damage, repair and rewind", () => {
+    const [vehicle, other] = scene().units;
+    const at = (t: number) => statusAt(vehicle.status, false, t);
+    expect(at(10).health).toBeUndefined();
+    expect(at(45.499)).toMatchObject({ health: 18, stressLevel: 0 });
+    expect(at(45.5)).toMatchObject({ health: 11.5, stressLevel: 2, components: [45.5, 0, 1, 0, 2] });
+    expect(at(48.5).components).toEqual([48.5, 0, 0, 0, 0]);
+    expect(at(49.5)).toMatchObject({ health: 14, stressLevel: 0 });
+    expect(at(45.5).components).toEqual([45.5, 0, 1, 0, 2]);
+    expect(other.status).toBeUndefined();
+    expect(statusAt(undefined, true, 50).stressLevel).toBeNull();
+  });
+
+  test("infantry and vehicles use their respective suppression thresholds", () => {
+    const track = { ...scene().units[0].status!, stress: [[1, 400], [2, 500], [3, 800]] as [number, number][] };
+    expect(statusAt(track, true, 1).stressLevel).toBe(1);
+    expect(statusAt(track, false, 1).stressLevel).toBe(0);
+    expect(statusAt(track, false, 2).stressLevel).toBe(1);
+    expect(statusAt(track, true, 3).stressLevel).toBe(2);
+    expect(statusAt({ ...track, maxStress: 0 }, false, 2).stressImmune).toBe(true);
   });
 
   test("foot units ride the carrier they get out of", () => {

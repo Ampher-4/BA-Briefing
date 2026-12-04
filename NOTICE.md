@@ -16,8 +16,12 @@ BA-Briefing 的代码采用 MIT 许可（见 [LICENSE](LICENSE)）。下面列�
 | `src/import/tables.json` | 单位的类型、角色、兵种、载员与英文名；弹药的弹道、速度、杀伤半径与英文名 | BA-Units 整理的游戏数据表 |
 | `src/import/variants.json` | 单位改型选项与改型名称 | BA-Units 整理的游戏数据表（Units、Modifications、Options） |
 | `src/replay-soundbank/` | 回放开火、落点、命中、击毁、点选、占领等 13 个短音及分类表 | 由游戏的 UI 和武器库采样加工或测音重合成，武器分类来自游戏预设，与 BAX 共用 |
+| `src/replay/unit-label-assets/` | 单位标签底板、边框、血条、压制辉光、四项部件图标与单位剪影图集 | 《Broken Arrow》1.3.0 的 `prefabsgui` 资源包，按 `HUD/Labels/Label.prefab` 布局；剪影来自 BA-DeckEditor，按 BA-Units 的型号与改型选项匹配剪影 |
+| `src/import/status-limits.json` | 血量上限、装甲选项对应血量、压制上限 | BA-Units 的 Units、UnitArmors、Armors、Options 数据表；压制等级阈值来自游戏的 Buff Config |
 
 由地表分类导出的 SVG 沿用相同的游戏素材权利归属。
+
+单位标签图集与状态上限表使用 `scripts/export-unit-labels.py` 生成。
 
 地图资源由 BAX 的 `tools/replay-maps/`（`export_terrain.py`、`export_airbase.py`、`export_buildings.py`、`pack_maps.py`）生成，数据表由 BAX 的 `scripts/import-replay-tables.mjs`、`scripts/import-unit-variants.mjs` 生成，再用本仓库的 `scripts/sync-from-bax.mjs` 复制过来。
 

@@ -3,6 +3,8 @@
 import "./style.css";
 
 import { importReplay } from "./import";
+import { componentNames, damageNames, stressNames } from "./replay/unit-status";
+import { sampleTrack } from "./replay/scene";
 import { teamPalette } from "./player-palette";
 import { clock, replayThemes, ReplayViewer, type SceneFile } from "./replay";
 
@@ -21,7 +23,9 @@ const viewer = new ReplayViewer($("viewer"), {
   globalKeys: true,
 });
 
-const soundPreview = new URLSearchParams(location.search).has("audio-preview")
+const previewParams = new URLSearchParams(location.search);
+const labelPreview = previewParams.has("unit-labels");
+const soundPreview = previewParams.has("audio-preview")
   ? import("./audio-preview").then(module => module.mountAudioPreview(viewer))
   : null;
 if (soundPreview) document.querySelector<HTMLAnchorElement>(".showcase")!.search = "?showcase=10007718&audio-preview";
@@ -90,12 +94,25 @@ async function open(source: File | SceneFile) {
       const preview = await soundPreview;
       if (showcaseDownload.signal.aborted) return;
       if (preview) preview.cueShowcase();
-      else {
+      else if (labelPreview) {
+        // Central Village 的铠甲在此时有三项实录损伤。
+        const unit = viewer.scene?.byId.get(187571);
+        viewer.seek(1397);
+        viewer.setLayer("unitLabels", true);
+        if (unit && sampleTrack(unit.track, viewer.time, viewer.stage.focus)) {
+          viewer.stage.span = 850;
+          viewer.select(unit.id);
+        }
+      } else {
         viewer.seek(30 * 60 + 30);
         viewer.frameObjectives();
       }
     }
     showMatch(scene, label, ms);
+    if (!importing && labelPreview && !soundPreview) {
+      const panel = document.querySelector<HTMLElement>(".panel")!;
+      if (panel.scrollHeight > panel.clientHeight) panel.scrollTop = panel.scrollHeight;
+    }
     showStatus(`已载入 ${label}`);
   } catch (error) {
     if (importing || !showcaseDownload.signal.aborted) showStatus(`${label}：${(error as Error).message}`, true);
@@ -173,6 +190,19 @@ function sync() {
   $("unit-kind").textContent = card.kind;
   $("unit-id").textContent = `#${card.id}`;
   $("unit-life").textContent = card.status;
+  const state = card.readings;
+  $("unit-hp").textContent = state?.health == null ? "—" : `${Number(state.health.toFixed(1))} / ${state.maxHealth ?? "?"}`;
+  $("unit-stress").textContent = state?.stressLevel == null ? (state?.stressImmune ? "不受压制" : "—") : `${stressNames[state.stressLevel]} · ${Math.round(state.stressRatio! * 100)}%`;
+  const parts = $("unit-components");
+  parts.replaceChildren();
+  const slots = state?.components;
+  if (!slots) parts.textContent = "—";
+  else componentNames.forEach((name, i) => {
+    const item = document.createElement("span");
+    item.dataset.level = String(slots[i + 1]);
+    item.textContent = `${name} ${damageNames[slots[i + 1]]}`;
+    parts.append(item);
+  });
 }
 
 viewer.onChange = sync;
