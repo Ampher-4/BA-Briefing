@@ -64,6 +64,32 @@ code { font: 11px var(--mono); color: var(--soft); overflow-wrap: anywhere; }
 main { display: grid; grid-template-columns: minmax(0, 1fr) 300px; min-height: 0; }
 #viewer { min-width: 0; min-height: 0; }
 
+.legend-trigger {
+  pointer-events: auto; min-width: 0; flex: 0 1 auto; padding: 0; border: 0; border-radius: 4px;
+  background: transparent; text-align: left;
+}
+.rv:not(.rv-loaded) .legend-trigger { display: none; }
+.legend-trigger .rv-legend::after { content: "编辑"; color: var(--accent); font-weight: 600; }
+.legend-trigger:hover .rv-legend { background: rgb(20 32 44 / 0.97); }
+.legend-editor {
+  position: fixed; inset: auto; margin: 0; width: min(346px, calc(100vw - 16px));
+  max-height: min(540px, calc(100dvh - 16px)); overflow: auto; padding: 14px;
+  border: 1px solid #475769; border-radius: 6px; background: var(--surface); color: var(--fg);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.4);
+}
+.legend-editor header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.legend-editor button { color: var(--soft); border: 1px solid var(--border); background: var(--surface-2); border-radius: 3px; padding: 4px 8px; }
+.legend-editor button:disabled { opacity: 0.5; cursor: default; }
+.legend-editor header button { font-size: 18px; line-height: 1; }
+.legend-editor fieldset {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 12px;
+  margin: 0 0 10px; padding: 5px 0 0; border: 0; border-top: 1px solid var(--border);
+}
+.legend-editor legend { color: var(--soft); font-size: 12px; padding: 0 7px 0 0; }
+.legend-editor label { display: flex; align-items: center; gap: 7px; min-height: 27px; min-width: 0; cursor: pointer; }
+.legend-editor label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.legend-editor input { width: 30px; height: 24px; padding: 1px; background: transparent; border: 0; flex: none; cursor: pointer; }
+
 /* ---------------------------------------------------------------- 侧栏 */
 
 .panel {

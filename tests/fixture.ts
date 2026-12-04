@@ -128,6 +128,19 @@ export function stream() {
   // 目标区 7：Alpha 占领（两名玩家先后到场），之后被清空
   record(ms(60), capture(7, 1, 11, true));
   record(ms(61), capture(7, 1, 12, true));
+  record(ms(62), spawn("Supply", 80, 11, new Bytes().float(1, 500).data, [106, 10, 206]));
+  record(ms(63), unitValues([[80, 3, 500]]));
+  record(ms(64), unitValues([[80, 3, 482]]));
+  record(ms(64.5), unitValues([[80, 3, 461]]));
+  record(ms(70), unitValues([[80, 3, 580]]));
+  record(ms(72), unitValues([[80, 3, 400]]));
+  record(ms(73), remove(80));
+  const airSupply = new Bytes().float(1, 90).int(7, 1).data;
+  record(ms(75), spawn("Supply", 81, 12, airSupply, [440, 200, 804]));
+  record(ms(75), spawn("Supply", 82, 12, airSupply, [104, 200, 808]));
+  const landed = new Bytes().varint(zigzag(81)).varint(0).varint(33).f32(480).f32(10).f32(811).raw(new Uint8Array(20));
+  record(ms(82), sized([2, 5], landed.data));
+  record(ms(82), remove(82));
   record(ms(90), capture(7, 4, 12, false));
   return s.data;
 }

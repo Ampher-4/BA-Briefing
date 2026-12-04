@@ -8,7 +8,8 @@ import UnityPy
 
 ROOT = Path(__file__).resolve().parents[1]
 HUD = ("Label_BG", "Label_Border", "Label_StressGlow", "Label_HP_Bg", "Label_HP_Outline",
-       "Label_HP_Progress", "LabelIcon_AimShoot", "LabelIcon_AmmoLoad", "LabelIcon_Optics", "LabelIcon_Mobility")
+       "Label_HP_Progress", "LabelIcon_AimShoot", "LabelIcon_AmmoLoad", "LabelIcon_Optics", "LabelIcon_Mobility",
+       "Label_SupplyIcon")
 
 
 def save_json(path, value):

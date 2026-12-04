@@ -6,6 +6,7 @@ import { importReplay } from "./import";
 import { componentNames, damageNames, stressNames } from "./replay/unit-status";
 import { sampleTrack } from "./replay/scene";
 import { teamPalette } from "./replay/player-palette";
+import { mountLegendEditor } from "./legend-editor";
 import { clock, replayThemes, ReplayViewer, type SceneFile } from "./replay";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -34,13 +35,13 @@ if (soundPreview) document.querySelector<HTMLAnchorElement>(".showcase")!.search
 // ---------------------------------------------------------------- 主题
 
 const themeSelect = $<HTMLSelectElement>("theme");
+const useColors = mountLegendEditor(viewer, initialTheme, sync);
 for (const t of replayThemes) themeSelect.add(new Option(t.label, t.id));
 themeSelect.value = localStorage.getItem(THEME_KEY) ?? replayThemes[0].id;
 themeSelect.onchange = () => {
   const theme = replayThemes.find(t => t.id === themeSelect.value);
   if (!theme) return;
-  viewer.setTheme(theme);
-  viewer.setPalette(teamPalette(theme));
+  useColors(theme);
   void gallery?.then(g => g.setTheme(theme));
   localStorage.setItem(THEME_KEY, theme.id);
 };
@@ -144,11 +145,22 @@ async function open(source: File | SceneFile) {
   try {
     const { scene, ms } = importing ? await importReplay(source) : { scene: source, ms: undefined };
     await viewer.load(scene, null);
+    useColors(replayThemes.find(t => t.id === themeSelect.value) ?? initialTheme);
     if (!importing) {
       const preview = await soundPreview;
       if (showcaseDownload.signal.aborted) return;
       if (preview) preview.cueShowcase();
-      else if (labelPreview) {
+      else if (previewParams.has("supply-preview") && scene.supplies?.length) {
+        // 两辆 Antey 旁的补给堆在 03:58.84 开始持续消耗库存。
+        const point = scene.supplies.find(p => p.id === 187535);
+        if (point) {
+          viewer.seek(237);
+          viewer.setSpeed(1);
+          viewer.stage.focus.set(point.x, viewer.surfaceSnapshot()!.height(point.x, point.z), point.z);
+          viewer.stage.span = 450;
+          viewer.stage.invalidate();
+        }
+      } else if (labelPreview) {
         // Central Village 的铠甲在此时有三项实录损伤。
         const unit = viewer.scene?.byId.get(187571);
         viewer.seek(1397);
@@ -241,7 +253,11 @@ function showMatch(scene: SceneFile, fileName: string, ms?: number) {
 
 function sync() {
   const card = viewer.unitCard(viewer.selected);
-  $("unit-empty").hidden = !!card;
+  const supply = card ? null : viewer.selectedSupplyText;
+  const weight = $("supply-weight");
+  weight.hidden = supply === null;
+  weight.textContent = supply;
+  $("unit-empty").hidden = !!card || supply !== null;
   $("unit-body").hidden = !card;
   if (!card) return;
   $("unit-name").textContent = card.name;

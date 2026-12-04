@@ -9,6 +9,7 @@ import { unitClass } from "../src/import/scene";
 import { Reader, sizedPacket } from "../src/import/wire";
 import { archive, MATCH } from "./fixture";
 import { statusAt } from "../src/replay/unit-status";
+import { supplyLabelAt } from "../src/replay/scene";
 
 const scene = () => readArchive(archive());
 
@@ -40,6 +41,18 @@ describe("readArchive", () => {
     expect(bmp.track.slice(4, 8)).toEqual([15.5, 100, 10, -200]); // 场景 z 是 −Unity z
     expect([squad.kind, squad.foot, squad.type]).toEqual(["infantry", true, 2]);
     expect([tank.kind, tank.name, tank.track]).toEqual(["tank", "T-72B", [12.5, 2000, 30, -200]]);
+  });
+
+  test("ground supply spans follow deployment, confirmed landings, consumption and removal", () => {
+    const supplies = scene().supplies!;
+    expect(supplies).toEqual([
+      { id: 80, x: 106, z: -206, born: 62.5, end: 73.5, active: [[64.5, 66], [72.5, 73.5]],
+        weightKg: [[62.5, 500], [64.5, 482], [65, 461], [70.5, 580], [72.5, 400]] },
+      { id: 81, x: 480, z: -811, born: 82.5, end: null, active: [], weightKg: [[75.5, 90]] },
+    ]);
+    expect([62, 62.5, 64.499, 64.5, 70.5, 74, 65].map(t => supplyLabelAt(supplies[0], t)))
+      .toEqual([null, "Supply 500 kg", "Supply 500 kg", "Supply 482 kg", "Supply 580 kg", null, "Supply 461 kg"]);
+    expect(supplyLabelAt({ ...supplies[0], weightKg: undefined }, 65)).toBe("Supply — kg");
   });
 
   test("unit status follows the instance clock through damage, repair and rewind", () => {

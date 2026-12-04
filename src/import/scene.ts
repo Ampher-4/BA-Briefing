@@ -7,7 +7,7 @@ import type { SceneFile } from "../replay";
 import { unitClass } from "../replay/unit-class";
 import { ammoTable, unitTable } from "./tables";
 import { unitAppearance } from "./variants";
-import { alignStatus, initialStatus, readComponentFrame, readStatusFrame } from "./unit-status";
+import { alignStatus, initialStatus, readComponentFrame, readStatusFrame, recordSupplyStock, type SupplyStock } from "./unit-status";
 import type { UnitStatusTrack } from "../replay/unit-status";
 import { Fields, sizedPacket, transforms, vector, WireError } from "./wire";
 
@@ -60,6 +60,8 @@ interface Entity {
   status?: UnitStatusTrack;
   options?: number[];
   missile?: { ammo: number | null; source: number | null; target: number | null };
+  stock?: SupplyStock;
+  awaitingLanding?: boolean;
 }
 
 /** 与 Rust 的 f64::round 相同：.5 远离零取整。 */
@@ -92,7 +94,7 @@ export function buildScene(model: ReplayModel, metadata: ReplayMetadata, roster:
       const packet = sizedPacket(payload, 2);
       const flags = packet.varint();
       const key = new TextDecoder().decode(packet.blob());
-      if (key !== "Unit" && key !== "Missile") continue;
+      if (key !== "Unit" && key !== "Missile" && key !== "Supply") continue;
       if (flags & 2) packet.varint(); // 预制体编号
       const net = packet.signed(), player = packet.signed();
       const descriptor = Fields.parse(packet.blob());
@@ -112,6 +114,10 @@ export function buildScene(model: ReplayModel, metadata: ReplayMetadata, roster:
         entity.cost = recordedCost(record?.Cost) ?? recordedCost(info.Cost);
         const spawn = record?.SpawnTime;
         if (spawn) offsets.push(ms - (spawn - start) * 1000);
+      } else if (key === "Supply") {
+        entity.stock = { points: null, weightKg: [], active: [] };
+        if (descriptor.bytes(1)?.length === 4) recordSupplyStock(entity.stock, ms, descriptor.f32(1));
+        entity.awaitingLanding = !!descriptor.int(7);
       } else {
         const shot = Fields.parse(Fields.parse(descriptor.needBytes(3)).needBytes(1));
         entity.missile = { ammo: shot.int(3), source: descriptor.int(4), target: shot.int(6) };
@@ -119,7 +125,19 @@ export function buildScene(model: ReplayModel, metadata: ReplayMetadata, roster:
       // 同一编号再次出生时替换原记录，但保持原来的先后顺序（Map 的 set 不改变已有键的位置）
       entities.set(net, entity);
     } else if (a === 0xdd && b === 0x00) {
-      readStatusFrame(payload, ms, statusOf);
+      readStatusFrame(payload, ms, id => entities.get(id));
+    } else if (a === 2 && b === 5) {
+      // SupplyCode.PositionCompensation：空投堆落地后同步完整的位置与朝向。
+      const packet = sizedPacket(payload, 2);
+      const supply = entities.get(packet.signed());
+      if (supply?.awaitingLanding) {
+        packet.varint();
+        if (packet.varint() === 33 && packet.data.length - packet.pos === 32) {
+          supply.born = ms;
+          supply.track = [[ms, [packet.f32(), packet.f32(), packet.f32()]]];
+          supply.awaitingLanding = false;
+        }
+      }
     } else if (a === 0x02 && b === 0x18) {
       readComponentFrame(payload, ms, statusOf);
     } else if (a === 214) {
@@ -174,6 +192,7 @@ export function buildScene(model: ReplayModel, metadata: ReplayMetadata, roster:
 
   const units: (SceneFile["units"][number] & { samples: Sample[]; slots: number })[] = [];
   const missiles: (SceneFile["missiles"][number] & { samples: Sample[] })[] = [];
+  const supplies: NonNullable<SceneFile["supplies"]> = [];
   for (const e of entities.values()) {
     const samples = e.track.map(([ms, [x, y, z]]) => ({ t: seconds(ms), p: [x, y, -z] as Xyz }));
     const born = r2(seconds(e.born));
@@ -195,6 +214,11 @@ export function buildScene(model: ReplayModel, metadata: ReplayMetadata, roster:
         ...(e.options?.length ? { options: e.options } : {}),
         samples, slots: row?.slots ?? 0,
       });
+    } else if (e.stock && !e.awaitingLanding) {
+      const [x, , z] = e.track[0][1];
+      supplies.push({ id: e.id, x: r1(x), z: r1(-z), born: roundTo(seconds(e.born), 1000), end: e.end === null ? null : roundTo(seconds(e.end), 1000),
+        weightKg: e.stock.weightKg.map(([ms, kg]) => [roundTo(seconds(ms), 1000), kg]),
+        active: e.stock.active.map(([a, b]) => [roundTo(seconds(a), 1000), roundTo(seconds(b), 1000)]) });
     } else if (e.missile) {
       missiles.push({ id: e.id, player: e.player, ammo: e.missile.ammo ?? 0, source: e.missile.source, target: e.missile.target, born, end, track: [], samples });
     }
@@ -261,6 +285,7 @@ export function buildScene(model: ReplayModel, metadata: ReplayMetadata, roster:
     duration: r1(metadata.matchDurationSeconds ?? model.Duration ?? 0),
     winner: model.WinnerTeam === 0 ? "alpha" : model.WinnerTeam === 1 ? "bravo" : null,
     players,
+    supplies,
     units: units.map(({ samples, slots: _slots, ...u }) => ({ ...u, track: flatten(compact(samples)) })),
     missiles: missiles.map(({ samples, ...m }) => ({ ...m, track: flatten(compact(samples)) })),
     shots: shotRows,

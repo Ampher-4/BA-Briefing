@@ -38,8 +38,26 @@ function addValue(samples: [number, number][], ms: number, value: number) {
   if (Number.isFinite(value) && samples.at(-1)?.[1] !== value) samples.push([ms, value]);
 }
 
+export interface SupplyStock {
+  points: number | null;
+  weightKg: [number, number][];
+  active: [number, number][];
+}
+
+export function recordSupplyStock(stock: SupplyStock, ms: number, points: number) {
+  if (!Number.isFinite(points)) return;
+  if (stock.points !== null && points < stock.points) {
+    // 游戏的 SupplyRadius.PlayAnimation 持续一秒，连续消耗续接同一段光效。
+    const last = stock.active.at(-1);
+    if (last && ms <= last[1]) last[1] = ms + 1000;
+    else stock.active.push([ms, ms + 1000]);
+  }
+  stock.points = points;
+  addValue(stock.weightKg, ms, Math.max(0, Math.round(points)));
+}
+
 /** GalaxyVarsFrame v1。实体区每项有独立长度，其他目标与非单位实体也会出现在同一帧中。 */
-export function readStatusFrame(payload: Uint8Array, ms: number, lookup: (id: number) => UnitStatusTrack | undefined) {
+export function readStatusFrame(payload: Uint8Array, ms: number, lookup: (id: number) => { status?: UnitStatusTrack; stock?: SupplyStock } | undefined) {
   const frame = sizedPacket(payload, 2);
   if (frame.byte() !== 1) return;
   const flags = frame.byte();
@@ -49,15 +67,17 @@ export function readStatusFrame(payload: Uint8Array, ms: number, lookup: (id: nu
     for (let i = frame.varint(); i > 0; i--) { frame.signed(); frame.blob(); }
   }
   for (let i = frame.varint(); i > 0; i--) {
-    const track = lookup(frame.signed());
+    const entity = lookup(frame.signed());
     const raw = frame.blob();
-    if (!track || raw[0] !== 0xa2) continue;
+    if ((!entity?.status && !entity?.stock) || raw[0] !== 0xa2) continue;
     const values = new Reader(raw);
     values.byte();
     while (values.pos < raw.length) {
       const key = values.byte(), bytes = values.blob();
-      if (bytes.length !== 4 || (key !== 1 && key !== 5)) continue;
-      addValue(key === 1 ? track.health : track.stress, ms, new DataView(bytes.buffer, bytes.byteOffset, 4).getFloat32(0, true));
+      if (bytes.length !== 4) continue;
+      const value = new DataView(bytes.buffer, bytes.byteOffset, 4).getFloat32(0, true);
+      if (entity.status && (key === 1 || key === 5)) addValue(key === 1 ? entity.status.health : entity.status.stress, ms, value);
+      if (entity.stock && key === 3) recordSupplyStock(entity.stock, ms, value);
     }
   }
 }
