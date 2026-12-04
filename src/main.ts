@@ -90,7 +90,14 @@ async function open(source: File | SceneFile) {
       const preview = await soundPreview;
       if (showcaseDownload.signal.aborted) return;
       if (preview) preview.cueShowcase();
-      else {
+      else if (new URLSearchParams(location.search).has("terrain-preview") && scene.buildingDestructions?.length) {
+        // Central Village: the first destruction volley hits the apartments beside Foxtrot.
+        viewer.seek(scene.buildingDestructions[0][0] - 2);
+        viewer.setSpeed(1);
+        viewer.stage.focus.set(4400, 104, -4355);
+        viewer.stage.span = 240;
+        viewer.stage.invalidate();
+      } else {
         viewer.seek(30 * 60 + 30);
         viewer.frameObjectives();
       }

@@ -1,7 +1,7 @@
 // 回放共用的着色器。光照写在着色器里（一盏方向光加天光），不用阴影贴图和全屏泛光：
 // 亮边、尾迹和目标区的光晕在各自的材质里画出来，开销固定，文字和细线也不会被泛光糊掉。
 
-import { AdditiveBlending, BackSide, Color, LessEqualDepth, ShaderMaterial, Vector3, type Texture } from "three";
+import { AdditiveBlending, BackSide, Color, DoubleSide, LessEqualDepth, ShaderMaterial, Vector3, type Texture } from "three";
 
 import type { ProjectileKind } from "./models";
 import type { ReplayTheme } from "./theme";
@@ -312,11 +312,18 @@ void main() {
   // 有地表分类时底图只给明暗起伏，地物由分类图画出
   lum = mix(lum, 0.32 + 0.35 * lum, uHasCover);
   vec3 color = mix(uLow, uHigh, pow(clamp(lum, 0.0, 1.0), uGamma));
+  #ifdef ROAD_SURFACE
+  if (uHasCover < 0.5) color = mix(color, uRoad, 0.75);
+  #endif
   if (uHasCover > 0.5) {
     vec4 cover = texture2D(uCover, coverUv(vWorld.xz));
     color = mix(color, uWater, cover.b * 0.92);
     color = mix(color, uBuilt, cover.a * 0.6);
+    #ifdef ROAD_SURFACE
+    color = mix(color, uRoad, 0.75);
+    #else
     color = mix(color, uRoad, cover.g * 0.75);
+    #endif
     // 林冠是一层高 uCanopy 米的薄板：沿视线从冠顶高度往下找第一处林地。
     // 冠顶处命中画顶面，更低处命中画朝向镜头的侧壁；俯视时视线垂直，退化成平铺的林地
     vec3 toCamera = normalize(vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]));
@@ -413,6 +420,13 @@ export function terrainMaterial(light: LightUniforms, theme: ReplayTheme, map: T
   return {
     material: m,
     setTheme,
+    roadMaterial() {
+      return new ShaderMaterial({
+        uniforms: m.uniforms, vertexShader: terrainVertex, fragmentShader: terrainFragment,
+        defines: { ROAD_SURFACE: 1 }, side: DoubleSide,
+        polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
+      });
+    },
     /** 地表分类：texture 的 RGBA 依次为林地、道路、水面、建成区；xform 把世界 x、z 换算成纹理坐标。 */
     setCover(texture: Texture | null, xform: [number, number, number, number] = [0, 0, 0, 0]) {
       m.uniforms.uCover.value = texture;

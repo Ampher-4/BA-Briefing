@@ -22,6 +22,7 @@ describe("readArchive", () => {
     expect(s.players).toEqual([{ id: 11, name: "Ash", team: "alpha" }, { id: 12, name: "Birch", team: "bravo" }]);
     // 出生记录与统计里的出生时间差 2 秒，按 1.5 秒对齐：第 10 秒出生的单位落在 10.5 秒
     expect([s.units[0].id, s.units[0].born]).toEqual([20, 10.5]);
+    expect(s.buildingDestructions).toEqual([[57.5, -620688562]]);
     expect(s.deaths).toEqual([[65, 0, 21], [70, 30, 20]]);
   });
 

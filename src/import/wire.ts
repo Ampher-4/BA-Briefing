@@ -68,13 +68,15 @@ export class Reader {
     return this.data[this.pos++];
   }
 
-  /** 变长整数。超过 2^53 的值会失去精度；回放里的编号和时间都远小于它。 */
-  varint() {
+  /** 变长整数；有符号 int32 在移除高位符号扩展后精确读取。 */
+  varint(asInt32 = false) {
     let value = 0;
     for (let shift = 0; shift < 70; shift += 7) {
       const b = this.byte();
-      value += (b & 127) * 2 ** shift;
-      if (b < 128) return value;
+      // Negative protobuf int32s are sign-extended to ten bytes. Keep their low
+      // bits before JS number rounding can discard the building identifier.
+      if (!asInt32 || shift < 32) value += (b & 127) * 2 ** shift;
+      if (b < 128) return asInt32 ? value | 0 : value;
     }
     throw new WireError("回放里的变长整数过长");
   }
@@ -95,14 +97,14 @@ export class Reader {
   }
 
   /** 从当前位置读到末尾的全部字段。 */
-  fields() {
+  fields(int32Field?: number) {
     const out: [number, number | Uint8Array][] = [];
     while (this.pos < this.data.length) {
       const tag = this.varint();
       const n = Math.floor(tag / 8), wire = tag % 8;
       if (n === 0) throw new WireError("回放里有无效的字段编号");
       let value: number | Uint8Array;
-      if (wire === 0) value = this.varint();
+      if (wire === 0) value = this.varint(n === int32Field);
       else if (wire === 2) value = this.blob();
       else if (wire === 1) value = this.take(8);
       else if (wire === 5) value = this.take(4);

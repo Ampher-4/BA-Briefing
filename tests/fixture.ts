@@ -97,6 +97,11 @@ export function stream() {
   // 未知射手和未知弹药的开火不进场景
   record(ms(55), fire(77, 1, 20, null));
   record(ms(55), fire(30, 999_999, 20, null));
+  // Signed building ID -620688562 as recorded in a ten-byte protobuf int32.
+  const building = Uint8Array.of(0x08, 0xce, 0x96, 0x84, 0xd8, 0xfd, 0xff, 0xff, 0xff, 0xff, 0x01);
+  record(ms(56), sized([0, 0x53], building)); // Damage alone leaves the shell intact.
+  record(ms(57), sized([0, 0x54], building));
+  record(ms(59), sized([0, 0x54], building));
   // 目标区 7：Alpha 占领（两名玩家先后到场），之后被清空
   record(ms(60), capture(7, 1, 11, true));
   record(ms(61), capture(7, 1, 12, true));
