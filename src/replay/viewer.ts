@@ -433,6 +433,7 @@ export class ReplayViewer {
     this.layers[key] = on;
     const input = this.layerInputs.get(key);
     if (input) input.checked = on;
+    if (key === "unitLabels" && !on) this.badges.hide();
     if (key === "autoHideLabels") this.badges.autoHide = on;
     if (key === "focus") {
       if (on && this.selected !== null) this.startFollowing(this.selected);
@@ -1035,9 +1036,9 @@ export class ReplayViewer {
 
   private labelFrame(time: number, animationTime: number) {
     const scene = this.match?.scene;
-    if (!scene || (!this.layers.unitLabels && !scene.supplies.length)) return null;
+    if (!scene || !this.layers.unitLabels) return null;
     return { stage: this.stage, units: this.units, supplies: this.supplies, scene,
-      time, animationTime, showUnits: this.layers.unitLabels, styles: this.styles };
+      time, animationTime, styles: this.styles };
   }
 
   private placeLabels(animationTime: number) {
