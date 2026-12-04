@@ -152,9 +152,10 @@ async function open(source: File | SceneFile) {
       if (preview) preview.cueShowcase();
       else if (previewParams.has("supply-preview") && scene.supplies?.length) {
         // 两辆 Antey 旁的补给堆在 03:58.84 开始持续消耗库存。
-        const point = scene.supplies.find(p => p.id === 187535);
+        const blast = previewParams.get("supply-preview") === "explosion" ? scene.supplyExplosions?.[0] : undefined;
+        const point = blast ?? scene.supplies.find(p => p.id === 187535);
         if (point) {
-          viewer.seek(237);
+          viewer.seek(blast ? blast.t - 1 : 237);
           viewer.setSpeed(1);
           viewer.stage.focus.set(point.x, viewer.surfaceSnapshot()!.height(point.x, point.z), point.z);
           viewer.stage.span = 450;

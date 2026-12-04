@@ -45,7 +45,7 @@ export function mountAudioPreview(viewer: ReplayViewer) {
   async function prepare() {
     const token = ++request;
     viewer.setPlaying(false);
-    const ok = await viewer.setSoundEnabled(true);
+    const ok = await viewer.prepareAudio();
     if (token !== request) return false;
     note.hidden = ok;
     note.textContent = ok ? "" : "音效载入失败，可再次点击试听。";

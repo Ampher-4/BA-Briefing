@@ -81,6 +81,7 @@ export function buildScene(model: ReplayModel, metadata: ReplayMetadata, roster:
   const statusOf = (net: number) => entities.get(net)?.status;
   const shots: { ms: number; shooter: number; ammo: number; target: number | null; point: Xyz | null }[] = [];
   const destroyedBuildings = new Map<number, number>();
+  const supplyBlasts: { ms: number; position: Xyz; airborne: boolean }[] = [];
   const captures: { ms: number; zone: number; side: number | null; player: number; taken: boolean }[] = [];
 
   for (const [field, message] of Fields.parse(stream).entries()) {
@@ -150,9 +151,18 @@ export function buildScene(model: ReplayModel, metadata: ReplayMetadata, roster:
         else entity.track.push([ms, xyz]);
       }
     } else if (a === 0xd4 && b === 0x00) {
-      const net = sizedPacket(payload, 2).fields().needInt(1);
-      const entity = entities.get(net);
-      if (entity) entity.end = ms;
+      const removal = sizedPacket(payload, 2).fields();
+      const entity = entities.get(removal.needInt(1));
+      if (entity) {
+        // SupplyDestroyReason 在五字节移除负载的首字节。
+        const reason = removal.bytes(2);
+        if (entity.stock && entity.end === null && reason?.length === 5 && reason[0] === 0x14) {
+          const airborne = !!entity.awaitingLanding;
+          const position = airborne ? entity.track[entity.track.length - 1][1] : entity.track[0][1];
+          supplyBlasts.push({ ms, position, airborne });
+        }
+        entity.end = ms;
+      }
     } else if (a === 0x02 && b === 0x64) {
       const packet = sizedPacket(payload, 2);
       const shooter = packet.signed();
@@ -286,6 +296,9 @@ export function buildScene(model: ReplayModel, metadata: ReplayMetadata, roster:
     winner: model.WinnerTeam === 0 ? "alpha" : model.WinnerTeam === 1 ? "bravo" : null,
     players,
     supplies,
+    supplyExplosions: supplyBlasts.map(({ ms, position: [x, y, z], airborne }) => ({
+      t: roundTo(seconds(ms), 1000), x: r1(x), z: r1(-z), ...(airborne ? { airY: r1(y) } : {}),
+    })).sort((a, b) => a.t - b.t),
     units: units.map(({ samples, slots: _slots, ...u }) => ({ ...u, track: flatten(compact(samples)) })),
     missiles: missiles.map(({ samples, ...m }) => ({ ...m, track: flatten(compact(samples)) })),
     shots: shotRows,

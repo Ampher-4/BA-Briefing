@@ -64,7 +64,7 @@
 .rv-menu summary::-webkit-details-marker { display: none; }
 .rv-menu summary::before { content: ""; width: 16px; height: 12px; background: linear-gradient(to bottom, currentColor 0 2px, transparent 2px 5px, currentColor 5px 7px, transparent 7px 10px, currentColor 10px); }
 .rv-menu summary, .rv-menu .rv-options { color: var(--rv-fg); background: rgb(13 19 27 / 0.96); border: 1px solid rgb(255 255 255 / 0.18); border-radius: 4px; }
-.rv:not(.rv-trail-mode) .rv-return-menu { display: none; }
+.rv:not(.rv-trail-mode) .rv-trail-back, .rv-trail-mode .rv-menu { display: none; }
 .rv-trail-action { width: 100%; text-align: left; padding: 6px 9px; background: var(--rv-surface-2); border: 1px solid var(--rv-border); border-radius: 3px; }
 .rv-trail-action:hover { border-color: var(--rv-accent); }
 .rv-menu summary:focus-visible { outline: 2px solid var(--rv-accent); }
@@ -188,7 +188,7 @@
 .rv-speed { background: var(--rv-surface-2); border: 1px solid var(--rv-border); border-radius: 4px; padding: 5px 9px; font-family: var(--rv-mono) !important; }
 .rv-volume { display: inline-flex; align-items: center; gap: 5px; color: var(--rv-soft); font-size: 12px; white-space: nowrap; }
 .rv-volume input { width: clamp(48px, 7cqw, 80px); margin: 0; accent-color: var(--rv-accent); cursor: pointer; }
-.rv-export-open { flex: none; white-space: nowrap; background: var(--rv-surface-2); border: 1px solid var(--rv-border); border-radius: 4px; padding: 5px 9px; }
+.rv-export-open, .rv-trail-back { flex: none; white-space: nowrap; background: var(--rv-surface-2); border: 1px solid var(--rv-border); border-radius: 4px; padding: 5px 9px; }
 .rv:not(.rv-loaded) .rv-export-open { display: none; }
 .rv-export-dialog {
   margin: auto; width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 24px); overflow-y: auto; box-sizing: border-box; padding: 22px;

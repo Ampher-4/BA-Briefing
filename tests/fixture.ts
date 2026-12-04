@@ -76,7 +76,11 @@ function moves(entries: [number, Xyz][]) {
   return sized([214], b.data);
 }
 
-const remove = (net: number) => sized([0xd4, 0x00], new Bytes().int(1, net).data);
+const remove = (net: number, reason?: number[]) => {
+  const body = new Bytes().int(1, net);
+  if (reason) body.bytes(2, reason);
+  return sized([0xd4, 0x00], body.data);
+};
 
 function fire(shooter: number, ammo: number, target: number | null, point: Xyz | null) {
   const envelope = new Bytes().int(1, 101).bytes(3, shotMessage(ammo, target, point)).data;
@@ -94,7 +98,7 @@ const START = 1000;
 const DELAY = 2000;
 const ms = (seconds: number) => seconds * 1000 + DELAY;
 
-export function stream() {
+export function stream(supplyReason?: number[]) {
   const s = new Bytes();
   const record = (time: number, payload: Uint8Array) => s.bytes(1, new Bytes().int(2, time).bytes(3, payload).data);
   // 11 号玩家：BMP-3（可载 7 人）和一队摩托化步兵；12 号玩家：T-72B
@@ -134,7 +138,7 @@ export function stream() {
   record(ms(64.5), unitValues([[80, 3, 461]]));
   record(ms(70), unitValues([[80, 3, 580]]));
   record(ms(72), unitValues([[80, 3, 400]]));
-  record(ms(73), remove(80));
+  record(ms(73), remove(80, supplyReason));
   const airSupply = new Bytes().float(1, 90).int(7, 1).data;
   record(ms(75), spawn("Supply", 81, 12, airSupply, [440, 200, 804]));
   record(ms(75), spawn("Supply", 82, 12, airSupply, [104, 200, 808]));
@@ -145,7 +149,7 @@ export function stream() {
   return s.data;
 }
 
-export function archive(id = MATCH) {
+export function archive(id = MATCH, supplyReason?: number[]) {
   const json = (v: unknown) => strToU8(JSON.stringify(v));
   const model = {
     Id: id, ClientVersion: "test-1", Duration: 120, WinnerTeam: 1,
@@ -166,6 +170,6 @@ export function archive(id = MATCH) {
     "model.json": json(model),
     "meta.json": json({ mapSceneName: "Testland", mapName: "Testland", matchDurationSeconds: 118.04 }),
     "players.json": json({ players: [{ id: 11, name: "Ash", teamSide: "Alpha" }, { id: 12, name: "Birch", teamSide: "Bravo" }] }),
-    "stream.bin": stream(),
+    "stream.bin": stream(supplyReason),
   });
 }

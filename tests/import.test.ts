@@ -55,6 +55,14 @@ describe("readArchive", () => {
     expect(supplyLabelAt({ ...supplies[0], weightKg: undefined }, 65)).toBe("Supply — kg");
   });
 
+  test("only confirmed explosive supply removals produce a blast", () => {
+    expect(readArchive(archive(MATCH, [20, 30, 0, 0, 0])).supplyExplosions)
+      .toEqual([{ t: 73.5, x: 106, z: -206 }]);
+    for (const reason of [undefined, [5, 0, 0, 0, 0], [10, 0, 0, 0, 0], [0, 0, 0, 0, 0], [20]]) {
+      expect(readArchive(archive(MATCH, reason)).supplyExplosions).toEqual([]);
+    }
+  });
+
   test("unit status follows the instance clock through damage, repair and rewind", () => {
     const [vehicle, other] = scene().units;
     const at = (t: number) => statusAt(vehicle.status, false, t);
