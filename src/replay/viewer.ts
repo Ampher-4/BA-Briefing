@@ -421,7 +421,7 @@ export class ReplayViewer {
     this.soundSwitch.onchange = () => { void this.setSoundEnabled(this.soundSwitch.checked); };
     soundRow.append(this.soundSwitch, "回放音效");
     panel.append(soundRow);
-    for (const [key, label] of [["unitLabels", "游戏单位标签"], ["pads", "脚下光斑"], ["trails", "近期轨迹"], ["shots", "射弹与开火"], ["focus", "聚焦选中单位"], ["captions", "击毁报幕"]] as const) {
+    const layerOption = (key: keyof ViewerLayers, label: string) => {
       const row = html("label");
       const box = html("input");
       box.type = "checkbox";
@@ -429,8 +429,10 @@ export class ReplayViewer {
       box.onchange = () => this.setLayer(key, box.checked);
       this.layerInputs.set(key, box);
       row.append(box, label);
-      panel.append(row);
-      if (key === "unitLabels") panel.append(percentOption("标签不透明度", 100, value => this.badges.setOpacity(value)));
+      return row;
+    };
+    for (const [key, label] of [["pads", "脚下光斑"], ["trails", "近期轨迹"], ["shots", "射弹与开火"], ["focus", "聚焦选中单位"], ["captions", "击毁报幕"]] as const) {
+      panel.append(layerOption(key, label));
     }
     const projection = html("select");
     projection.append(new Option("正交", "orthographic"), new Option("透视", "perspective"));
@@ -438,6 +440,7 @@ export class ReplayViewer {
     const projectionRow = html("label", "rv-option-row", "投影方式");
     projectionRow.append(projection);
     panel.append(projectionRow, percentOption("景深", 0, value => this.stage.setDepthOfField(value)));
+    panel.append(layerOption("unitLabels", "游戏单位标签"), percentOption("标签不透明度", 100, value => this.badges.setOpacity(value)));
 
     if (this.options.optionsHost) {
       this.options.optionsHost.append(panel);
