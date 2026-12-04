@@ -758,7 +758,7 @@ export class ReplayViewer {
         }
       }
     }
-    this.placeLabels();
+    this.placeLabels(now / 1000);
     this.keepFlickering();
   }
 
@@ -821,7 +821,7 @@ export class ReplayViewer {
     const left = (size.width - w * scale) / 2, top = (size.height - h * scale) / 2;
     return {
       end: restore,
-      draw: (ctx, time, captions) => {
+      draw: (ctx, time, captions, animationTime) => {
         const caption = this.drawAt(time, time);
         if (unit && (unit.death === null || time < unit.death)) {
           const anchor = this.units.anchor(unit.id);
@@ -844,7 +844,7 @@ export class ReplayViewer {
           ctx.fillStyle = this.theme.objective[z.owner];
           ctx.fillText(z.name, point.x, point.y);
         }
-        if (this.layers.unitLabels && this.match) this.badges.draw(ctx, stage, this.units, this.match.scene, time, this.styles, []);
+        if (this.layers.unitLabels && this.match) this.badges.drawVideo(ctx, stage, this.units, this.match.scene, time, animationTime, this.styles);
         ctx.textAlign = "left";
         ctx.fillStyle = "#f1f4f5";
         ctx.font = "600 15px sans-serif";
@@ -855,9 +855,9 @@ export class ReplayViewer {
     };
   }
 
-  /** 林地里的单位暂停时也在闪：静止时按约 15 fps 低频重绘，没有隐蔽单位就不重绘。 */
+  /** 暂停时以约 15 fps 更新可见的林地或压制动画。 */
   private keepFlickering() {
-    if (this.playing || this.flickerTimer || !this.units.flickering) return;
+    if (this.playing || this.flickerTimer || (!this.units.flickering && !this.badges.pulsing)) return;
     this.flickerTimer = window.setTimeout(() => { this.flickerTimer = 0; this.stage.invalidate(); }, 66);
   }
 
@@ -903,8 +903,11 @@ export class ReplayViewer {
     });
   }
 
-  private placeLabels() {
-    if (this.root.classList.contains("rv-ui-hidden")) return;
+  private placeLabels(animationTime: number) {
+    if (this.root.classList.contains("rv-ui-hidden")) {
+      this.badges.hide();
+      return;
+    }
     const screen = { x: 0, y: 0 };
     const reserved = this.reservedRects();
     const badgeObstacles = [...reserved];
@@ -920,7 +923,7 @@ export class ReplayViewer {
       if (this.layers.unitLabels) badgeObstacles.push({ left: p.x - w, right: p.x + w, top: p.y - h, bottom: p.y + h });
     });
     if (this.layers.unitLabels && this.match) {
-      this.badges.show(this.stage, this.units, this.match.scene, this.t, this.styles, badgeObstacles);
+      this.badges.show(this.stage, this.units, this.match.scene, this.t, animationTime, this.styles, badgeObstacles);
     } else this.badges.hide();
     const hover = this.el.hover;
     hover.hidden = true;

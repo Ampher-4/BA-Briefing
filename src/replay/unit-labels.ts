@@ -22,6 +22,9 @@ const componentSprites = ["LabelIcon_AimShoot", "LabelIcon_AmmoLoad", "LabelIcon
 const names = ["Label_BG", "Label_Border", "Label_HP_Bg", "Label_HP_Outline", "Label_HP_Progress", "Label_StressGlow", ...componentSprites];
 const damageColors = ["#859097", "#ffc04d", "#ff5551"];
 const stressColors = ["", "#ffd170", "#ff605f"];
+const labelScale = 0.9;
+const labelOpacity = 0.5;
+const pulsePeriod = 3.6;
 export interface LabelRect { left: number; top: number; right: number; bottom: number }
 interface Badge extends LabelRect { unit: SceneUnit; x: number; y: number; selected: boolean }
 
@@ -33,14 +36,17 @@ function intersects(a: LabelRect, b: LabelRect) {
 export class UnitLabels {
   readonly canvas = document.createElement("canvas");
   private ctx = this.canvas.getContext("2d")!;
+  private exportCtx?: CanvasRenderingContext2D;
   private art = new Map<string, HTMLImageElement>();
   private tints = new Map<string, HTMLCanvasElement>();
   private visible: Badge[] = [];
   private position = new Vector3();
   private started = false;
+  pulsing = false;
 
   constructor(private invalidate: () => void) {
     this.canvas.className = "rv-game-labels";
+    this.canvas.style.opacity = String(labelOpacity);
     this.canvas.hidden = true;
   }
 
@@ -75,6 +81,7 @@ export class UnitLabels {
 
   hide() {
     this.visible = [];
+    this.pulsing = false;
     this.canvas.hidden = true;
   }
 
@@ -82,21 +89,35 @@ export class UnitLabels {
     return this.visible.find(b => x >= b.left && x <= b.right && y >= b.top && y <= b.bottom)?.unit.id ?? null;
   }
 
-  show(stage: ReplayStage, units: UnitLayer, scene: ReplayScene, time: number, styles: Map<number, PlayerStyle>, reserved: LabelRect[]) {
+  show(stage: ReplayStage, units: UnitLayer, scene: ReplayScene, time: number, animationTime: number, styles: Map<number, PlayerStyle>, reserved: LabelRect[]) {
     this.load();
-    const dpr = stage.pixelRatio.value;
-    const w = Math.round(stage.width * dpr), h = Math.round(stage.height * dpr);
-    if (this.canvas.width !== w || this.canvas.height !== h) {
-      this.canvas.width = w;
-      this.canvas.height = h;
-    }
     this.canvas.hidden = false;
-    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    this.ctx.clearRect(0, 0, stage.width, stage.height);
-    this.visible = this.draw(this.ctx, stage, units, scene, time, styles, reserved);
+    const { shown, pulsing } = this.render(this.ctx, stage, units, scene, time, animationTime, styles, reserved);
+    this.visible = shown;
+    this.pulsing = pulsing;
   }
 
-  draw(ctx: CanvasRenderingContext2D, stage: ReplayStage, units: UnitLayer, scene: ReplayScene, time: number, styles: Map<number, PlayerStyle>, reserved: LabelRect[]) {
+  drawVideo(ctx: CanvasRenderingContext2D, stage: ReplayStage, units: UnitLayer, scene: ReplayScene, time: number, animationTime: number, styles: Map<number, PlayerStyle>) {
+    this.exportCtx ??= document.createElement("canvas").getContext("2d")!;
+    this.render(this.exportCtx, stage, units, scene, time, animationTime, styles, []);
+    // 与页面的 CSS opacity 一致，整层合成一次，字形与描边的重叠处也能透出底图。
+    ctx.save();
+    ctx.globalAlpha *= labelOpacity;
+    ctx.shadowBlur = 0;
+    ctx.drawImage(this.exportCtx.canvas, 0, 0, stage.width, stage.height);
+    ctx.restore();
+  }
+
+  private render(ctx: CanvasRenderingContext2D, stage: ReplayStage, units: UnitLayer, scene: ReplayScene, time: number, animationTime: number, styles: Map<number, PlayerStyle>, reserved: LabelRect[]) {
+    const dpr = stage.pixelRatio.value;
+    const w = Math.round(stage.width * dpr), h = Math.round(stage.height * dpr);
+    if (ctx.canvas.width !== w || ctx.canvas.height !== h) {
+      ctx.canvas.width = w;
+      ctx.canvas.height = h;
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const candidates: Badge[] = [];
     ctx.save();
     ctx.shadowBlur = 0;
@@ -108,28 +129,31 @@ export class UnitLabels {
       if (!p) continue;
       const x = Math.round(p.x), y = Math.round(p.y) - 8;
       const selected = unit.id === units.selected;
-      const half = Math.max(selected ? 48 : 30, Math.min(75, ctx.measureText(unit.name).width / 2 + 3));
-      const box = { unit, selected, x, y, left: x - half, right: x + half, top: y - (selected ? 73 : 58), bottom: y };
+      const half = labelScale * Math.max(selected ? 48 : 30, Math.min(75, ctx.measureText(unit.name).width / 2 + 3));
+      const box = { unit, selected, x, y, left: x - half, right: x + half, top: y - labelScale * (selected ? 73 : 58), bottom: y };
       if (box.left < 0 || box.right > stage.width || box.top < 0 || box.bottom > stage.height || reserved.some(r => intersects(r, box))) continue;
       candidates.push(box);
     }
     const priority = (b: Badge) => b.selected ? 2 : b.unit.id === units.hovered ? 1 : 0;
     candidates.sort((a, b) => priority(b) - priority(a) || a.unit.id - b.unit.id);
     const shown: Badge[] = [];
+    let pulsing = false;
     for (const b of candidates) {
       if (shown.some(other => intersects(other, b))) continue;
       shown.push(b);
-      this.paint(ctx, b, time, styles.get(b.unit.player)?.color ?? "#ddd");
+      const state = statusAt(b.unit.status, b.unit.foot, time);
+      if (state.stressLevel) pulsing = true;
+      this.paint(ctx, b, state, animationTime, styles.get(b.unit.player)?.color ?? "#ddd");
     }
     ctx.restore();
-    return shown;
+    return { shown, pulsing };
   }
 
-  private paint(ctx: CanvasRenderingContext2D, badge: Badge, time: number, color: string) {
+  private paint(ctx: CanvasRenderingContext2D, badge: Badge, state: ReturnType<typeof statusAt>, animationTime: number, color: string) {
     const { unit, selected, x, y } = badge;
-    const state = statusAt(unit.status, unit.foot, time);
     ctx.save();
     ctx.translate(x, y);
+    ctx.scale(labelScale, labelScale);
     const draw = (name: string, x: number, y: number, w: number, h: number, tint?: string) => {
       const img = this.sprite(name, tint);
       if (img) ctx.drawImage(img, x, y, w, h);
@@ -137,10 +161,16 @@ export class UnitLabels {
     draw("Label_BG", -28, -44, 56, 44);
     draw("Label_Border", -28, -44, 56, 44, color);
     const level = state.stressLevel;
-    if (level) draw("Label_StressGlow", -27, -38, 54, 24, stressColors[level]);
+    if (level) {
+      ctx.save();
+      const phase = (animationTime - unit.born) * 2 * Math.PI / pulsePeriod;
+      ctx.globalAlpha = 0.55 + 0.45 * Math.cos(phase);
+      draw("Label_StressGlow", -27, -38, 54, 24, stressColors[level]);
+      ctx.restore();
+    }
     const atlas = this.art.get("units"), index = iconIndex(unit);
     if (atlas && index >= 0) {
-      ctx.drawImage(atlas, index % 16 * 104, Math.floor(index / 16) * 54, 104, 54, -26, -39, 52, 27);
+      ctx.drawImage(atlas, index % 16 * 104, Math.floor(index / 16) * 54, 104, 54, -23.5, -37.5, 47, 24);
     }
     if (state.health != null && state.maxHealth) {
       draw("Label_HP_Bg", -25, -43, 50, 4);
