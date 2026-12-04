@@ -147,7 +147,7 @@ class BuildingSet {
   private signature = "";
   triangles = 0;
 
-  constructor(private root: Group, private material: ShaderMaterial) {}
+  constructor(private root: Group, private materials: ShaderMaterial[]) {}
 
   /** 一种建筑模板的全部实例；enterable 为 false 的大型地物只画出来，不参与驻守判定。 */
   add(template: BufferGeometry, matrices: Matrix4[], enterable = true) {
@@ -158,7 +158,12 @@ class BuildingSet {
     const destroyedAt = new InstancedBufferAttribute(new Float32Array(matrices.length).fill(Infinity), 1);
     geometry.setAttribute("garrison", garrison);
     geometry.setAttribute("destroyedAt", destroyedAt);
-    const mesh = new InstancedMesh(geometry, this.material, matrices.length);
+    // 只有含摧毁事件的批次会用到第二遍绘制。同一份几何和实例矩阵供两遍共用。
+    geometry.clearGroups();
+    geometry.addGroup(0, geometry.getAttribute("position").count, 0);
+    geometry.addGroup(0, geometry.getAttribute("position").count, 1);
+    const mesh = new InstancedMesh(geometry, this.materials[0], matrices.length);
+    mesh.renderOrder = -2;
     const batch = this.batches.length;
     const center = new Vector3(), low = new Vector3(), high = new Vector3();
     matrices.forEach((m, index) => {
@@ -208,7 +213,8 @@ class BuildingSet {
 
   setDestructions(events: [number, number][]) {
     // 同一张地形可以载入另一场对局。没有摧毁事件的实例始终显示原色。
-    for (const { destroyedAt } of this.batches) {
+    for (const { destroyedAt, mesh } of this.batches) {
+      mesh.material = this.materials[0];
       destroyedAt.array.fill(Infinity);
       destroyedAt.needsUpdate = true;
     }
@@ -224,6 +230,7 @@ class BuildingSet {
       }
       if (id === undefined) continue;
       const { batch, index } = this.refs[id];
+      this.batches[batch].mesh.material = this.materials;
       const times = this.batches[batch].destroyedAt;
       times.setX(index, Math.min(t, times.getX(index)));
     }
@@ -264,6 +271,8 @@ class BuildingSet {
         if (!g.getAttribute("edge")) g.setAttribute("edge", edgeDirections(g));
         b.outline = new InstancedMesh(g, this.outlineMaterial, Math.max(8, list.length * 2));
         b.outline.instanceColor = new InstancedBufferAttribute(new Float32Array(b.outline.instanceMatrix.count * 3), 3);
+        // 楼体先写入深度，背面扩张出的玩家色只会出现在轮廓上。
+        b.outline.renderOrder = -1;
         b.outline.frustumCulled = false;
         this.root.add(b.outline);
       }
@@ -344,6 +353,7 @@ function finishTerrain(
       cover?.dispose();
       ground.material.dispose();
       houses.material.dispose();
+      houses.destroyed.dispose();
     },
   };
 }
@@ -373,7 +383,7 @@ export function heightfieldTerrain(
   root.add(new Mesh(geo, ground.material));
 
   const houses = buildingMaterial(light, theme);
-  const set = new BuildingSet(root, houses.material);
+  const set = new BuildingSet(root, [houses.material, houses.destroyed]);
   const unit = new BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
   const q = new Quaternion(), s = new Vector3(), p = new Vector3(), up = new Vector3(0, 1, 0);
   if (opts.buildings?.length) {
@@ -423,7 +433,7 @@ export async function glbTerrain(light: LightUniforms, theme: ReplayTheme, bytes
   const houses = buildingMaterial(light, theme);
   const root = new Group();
   root.add(new Mesh(geo, ground.material));
-  const set = new BuildingSet(root, houses.material);
+  const set = new BuildingSet(root, [houses.material, houses.destroyed]);
   for (const [template, { matrices, enterable }] of templates) set.add(template, matrices, enterable);
   return finishTerrain(root, bounds, gridHeight(bounds, n, samples), ground, houses, set, theme, triangles(geo), gridHeight(bounds, n, samples, true), [geo, map]);
 }

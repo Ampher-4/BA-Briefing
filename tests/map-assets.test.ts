@@ -75,6 +75,10 @@ test("destruction darkens only the recorded instance and keeps it available for 
   expect(recorded).toHaveLength(1);
   const [{ at, batch, index }] = recorded;
   expect(at).toBe(Math.fround(time));
+  const [intact, destroyed] = batch.material as ShaderMaterial[];
+  expect(intact.transparent).toBe(false);
+  expect(destroyed.transparent).toBe(true);
+  expect(destroyed.uniforms.uReplayTime).toBe(intact.uniforms.uReplayTime);
   const placement = new Matrix4();
   batch.getMatrixAt(index, placement);
   const center = batch.geometry.boundingBox!.getCenter(new Vector3()).applyMatrix4(placement);
@@ -84,7 +88,7 @@ test("destruction darkens only the recorded instance and keeps it available for 
 
   for (const t of [time - 1, time, time + 20, time - 1]) {
     terrain.sampleBuildings(t);
-    expect((batch.material as ShaderMaterial).uniforms.uReplayTime.value).toBe(t);
+    expect(intact.uniforms.uReplayTime.value).toBe(t);
     const current = new Matrix4();
     batch.getMatrixAt(index, current);
     expect(current.equals(placement)).toBe(true);

@@ -186,8 +186,16 @@ attribute float destroyedAt;
 uniform float uReplayTime;
 varying vec3 vNormal;
 varying vec4 vGarrison;
-varying float vBrightness;
 void main() {
+  #ifdef DESTROYED_BUILDING
+    bool visible = uReplayTime >= destroyedAt;
+  #else
+    bool visible = uReplayTime < destroyedAt;
+  #endif
+  if (!visible) {
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    return;
+  }
   mat4 model = modelMatrix;
   #ifdef USE_INSTANCING
     model = model * instanceMatrix;
@@ -195,7 +203,6 @@ void main() {
   vec4 world = model * vec4(position, 1.0);
   vNormal = normalize(mat3(model) * normal);
   vGarrison = garrison;
-  vBrightness = mix(1.0, 0.8, step(destroyedAt, uReplayTime));
   gl_Position = projectionMatrix * viewMatrix * world;
 }`;
 
@@ -206,7 +213,6 @@ uniform vec3 uRoof;
 uniform float uTint;
 varying vec3 vNormal;
 varying vec4 vGarrison;
-varying float vBrightness;
 void main() {
   vec3 n = normalize(vNormal);
   vec3 base = mix(uSide, uRoof, smoothstep(0.55, 0.9, n.y));
@@ -214,7 +220,11 @@ void main() {
   // 有步兵驻守：墙面向玩家色染一层，屋顶更亮，远看也能认出是哪一方占着；亮度与全息单位的填充相当
   vec3 held = lit(vGarrison.rgb, n) * mix(0.95, 1.25, smoothstep(0.55, 0.9, n.y));
   color = mix(color, held, vGarrison.a * uTint);
-  gl_FragColor = vec4(color * vBrightness, 1.0);
+  #ifdef DESTROYED_BUILDING
+    gl_FragColor = vec4(color * 0.40, 0.60);
+  #else
+    gl_FragColor = vec4(color, 1.0);
+  #endif
   #include <colorspace_fragment>
 }`;
 
@@ -230,8 +240,12 @@ export function buildingMaterial(light: LightUniforms, theme: ReplayTheme) {
     vertexShader: buildingVertex,
     fragmentShader: buildingFragment,
   });
+  const destroyed = new ShaderMaterial({
+    uniforms: m.uniforms, vertexShader: buildingVertex, fragmentShader: buildingFragment,
+    defines: { DESTROYED_BUILDING: 1 }, transparent: true,
+  });
   return {
-    material: m,
+    material: m, destroyed,
     setTheme(t: ReplayTheme) {
       m.uniforms.uSide.value.set(t.buildings.side);
       m.uniforms.uRoof.value.set(t.buildings.roof);
@@ -262,7 +276,7 @@ export function buildingOutlineMaterial() {
         gl_FragColor = vec4(vColor * 1.25, 1.0);
         #include <colorspace_fragment>
       }`,
-    side: BackSide,
+    side: BackSide, transparent: true,
   });
 }
 
