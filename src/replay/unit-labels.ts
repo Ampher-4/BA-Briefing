@@ -23,7 +23,8 @@ const names = ["Label_BG", "Label_Border", "Label_HP_Bg", "Label_HP_Outline", "L
 const damageColors = ["#859097", "#ffc04d", "#ff5551"];
 const stressColors = ["", "#ffd170", "#ff605f"];
 const labelScale = 0.9;
-const labelOpacity = 0.5;
+const labelOpacity = 0.9;
+const backgroundOpacity = 0.5;
 const pulsePeriod = 3.6;
 export interface LabelRect { left: number; top: number; right: number; bottom: number }
 interface Badge extends LabelRect { unit: SceneUnit; x: number; y: number; selected: boolean }
@@ -158,7 +159,11 @@ export class UnitLabels {
       const img = this.sprite(name, tint);
       if (img) ctx.drawImage(img, x, y, w, h);
     };
+    // 整个画布最后还会乘以 labelOpacity。
+    ctx.save();
+    ctx.globalAlpha = backgroundOpacity / labelOpacity;
     draw("Label_BG", -28, -44, 56, 44);
+    ctx.restore();
     draw("Label_Border", -28, -44, 56, 44, color);
     const level = state.stressLevel;
     if (level) {
@@ -187,10 +192,8 @@ export class UnitLabels {
     if (slots) {
       componentSprites.forEach((name, i) => {
         const damage = slots[i + 1];
-        ctx.globalAlpha = damage ? 1 : selected ? 0.8 : 0.42;
         draw(name, [-29, -18, 6, 17][i], i === 0 || i === 3 ? -18 : -13, 12, 12, damageColors[damage]);
       });
-      ctx.globalAlpha = 1;
     }
     ctx.textAlign = "center";
     ctx.textBaseline = "bottom";
