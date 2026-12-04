@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { teamPalette } from "../src/player-palette";
+import { teamPalette } from "../src/replay/player-palette";
 import { replayThemes } from "../src/replay/theme";
 
 function roster(team: "alpha" | "bravo", count: number) {

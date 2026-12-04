@@ -1,6 +1,6 @@
 import { Color, Mesh, PlaneGeometry, ShaderMaterial, Vector2, WebGLRenderTarget } from "three";
 import type { MeshBasicMaterial } from "three";
-import type { ReplayStage } from "./replay/stage";
+import type { ReplayStage } from "./stage";
 
 // 每队先在透明底上累积覆盖率。最后按各队的覆盖率混色，队内再密集也只有一票。
 export function teamComposite(stage: ReplayStage, ground: MeshBasicMaterial) {

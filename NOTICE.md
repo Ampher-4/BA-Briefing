@@ -8,6 +8,7 @@ BA-Briefing 的代码采用 MIT 许可（见 [LICENSE](LICENSE)）。下面列�
 
 | 路径 | 内容 | 来源 |
 |---|---|---|
+| `src/replay/caption-icons.webp` | 击毁报幕中的单位剪影 | 游戏的单位缩略图，由 BAX 的图标目录拼成图集 |
 | `public/maps/*/minimap.jpg` | 地图底图 | 游戏的小地图资源 |
 | `public/maps/*/terrain-heights.bin`、`terrain-classes.png`、`terrain-classes.json` | 地形高度网格与地表分类 | 由游戏地形数据烘焙 |
 | `public/maps/airbase/terrain.glb` | Airbase 的低多边形地形、建筑与地物 | 由游戏场景导出并简化 |

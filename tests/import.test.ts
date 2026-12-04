@@ -31,6 +31,8 @@ describe("readArchive", () => {
     const s = scene();
     expect(s.units).toHaveLength(3); // 未知类型的实体不进场景
     const [bmp, squad, tank] = s.units;
+    expect([bmp.cost, squad.cost, tank.cost]).toEqual([0, 45, null]);
+    expect(bmp.thumbnail).toBe("RU_BMP3_EPOKHA-Label.webp");
     expect(bmp.name).toBe("BMP-3M Epokha"); // 按改型选项取名
     expect([bmp.kind, bmp.type, bmp.foot, bmp.death]).toEqual(["ifv", 4, false, 70]);
     // 前 5 秒原地不动：心跳采样只留首尾（10.5、15.5 秒）；之后每秒 20 米

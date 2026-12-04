@@ -139,11 +139,11 @@ export function archive(id = MATCH) {
     Details: {
       FightStatistic: {
         StartTime: START, TotalObjectiveZonesCount: 5, Data: {
-          11: { UnitData: { 20: { SpawnTime: START + 10 }, 21: { SpawnTime: START + 10 } } },
+          11: { UnitData: { 20: { SpawnTime: START + 10, Cost: "0" }, 21: { SpawnTime: START + 10 } } },
           12: { UnitData: { 30: { SpawnTime: START + 12 } } },
         },
       },
-      UnitInfos: [{ UnitId: 3, Options: [471] }, { UnitId: 60 }, { UnitId: 9 }],
+      UnitInfos: [{ UnitId: 3, Options: [471], Cost: 90 }, { UnitId: 60, Cost: 45 }, { UnitId: 9 }],
       Units: { 20: { ClientId: 11, InfoIndex: 0 }, 21: { ClientId: 11, InfoIndex: 1 }, 30: { ClientId: 12, InfoIndex: 2 } },
       UnitDeaths: [{ Time: START + 70, KillerNetId: 30, VictimNetId: 20 }, { Time: START + 65, VictimNetId: 21 }],
     },

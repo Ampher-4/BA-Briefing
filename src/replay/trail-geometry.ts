@@ -2,9 +2,9 @@ import { Box3, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, TextureLo
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import { LineSegments2 } from "three/addons/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
-import { flightAt, sampleTrack, shotFlight, type ReplayScene, type SceneUnit } from "./replay/scene";
-import type { ReplayStage } from "./replay/stage";
-import type { ReplayViewer } from "./replay/viewer";
+import { flightAt, sampleTrack, shotFlight, type ReplayScene, type SceneUnit } from "./scene";
+import type { ReplayStage } from "./stage";
+import type { ReplayViewer } from "./viewer";
 import { teamComposite } from "./trail-composite";
 
 type Surface = NonNullable<ReturnType<ReplayViewer["surfaceSnapshot"]>>;

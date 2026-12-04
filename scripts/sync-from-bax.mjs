@@ -34,12 +34,12 @@ await cp(path.join(bax, 'tools/replay-maps/export_svg.py'), path.join(here, 'scr
 await cp(path.join(bax, 'crates/bax-engine/src/replay-tables.json'), path.join(here, 'src/import/tables.json'));
 await cp(path.join(bax, 'crates/bax-engine/src/replay_scene/status-limits.json'), path.join(here, 'src/import/status-limits.json'));
 
-// 改型目录：BAX 的 scripts/import-unit-variants.mjs 由 BA-Units 生成。这里只要名称，去掉图标和配置
+// 改型目录：BAX 的 scripts/import-unit-variants.mjs 由 BA-Units 生成。保留名称和报幕剪影，去掉配置描述
 const variants = JSON.parse(await readFile(path.join(bax, 'crates/bax-engine/src/unit-variants.json'), 'utf8'));
 const slim = {
   version: variants.version,
-  units: variants.units.map(u => [u.id, u.name]),
-  options: variants.options.map(o => [o.id, o.unit, o.mod, o.order, o.replace, o.name ?? null, o.suffix ?? null]),
+  units: variants.units.map(u => [u.id, u.name, u.thumbnail ?? null]),
+  options: variants.options.map(o => [o.id, o.unit, o.mod, o.order, o.replace, o.name ?? null, o.suffix ?? null, o.thumbnail ?? null]),
 };
 await writeFile(path.join(here, 'src/import/variants.json'), `${JSON.stringify(slim)}\n`);
 

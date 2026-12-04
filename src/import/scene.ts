@@ -6,7 +6,7 @@
 import type { SceneFile } from "../replay";
 import { unitClass } from "../replay/unit-class";
 import { ammoTable, unitTable } from "./tables";
-import { variantName } from "./variants";
+import { unitAppearance } from "./variants";
 import { alignStatus, initialStatus, readComponentFrame, readStatusFrame } from "./unit-status";
 import type { UnitStatusTrack } from "../replay/unit-status";
 import { Fields, sizedPacket, transforms, vector, WireError } from "./wire";
@@ -22,9 +22,9 @@ export interface ReplayModel {
     FightStatistic: {
       StartTime: number;
       TotalObjectiveZonesCount?: number | null;
-      Data?: Record<string, { UnitData?: Record<string, { SpawnTime?: number | null }> }>;
+      Data?: Record<string, { UnitData?: Record<string, { SpawnTime?: number | null; Cost?: number | string | null }> }>;
     };
-    UnitInfos?: { UnitId: number; Options?: number[] }[];
+    UnitInfos?: { UnitId: number; Options?: number[]; Cost?: number | string | null }[];
     Units?: Record<string, { ClientId?: number | null; InfoIndex?: number | null }>;
     UnitDeaths?: { Time?: number | null; KillerNetId?: number | null; VictimNetId?: number | null }[];
   };
@@ -40,6 +40,11 @@ export { unitClass };
 
 // ---------------------------------------------------------------- 整理
 
+function recordedCost(raw: number | string | null | undefined) {
+  const value = typeof raw === "string" && /^\d+$/.test(raw) ? Number(raw) : raw;
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
+}
+
 type Xyz = [number, number, number];
 interface Sample { t: number; p: Xyz }
 
@@ -51,6 +56,7 @@ interface Entity {
   /** 回放毫秒与 Unity 坐标。 */
   track: [number, Xyz][];
   unit?: number;
+  cost?: number | null;
   status?: UnitStatusTrack;
   options?: number[];
   missile?: { ammo: number | null; source: number | null; target: number | null };
@@ -102,7 +108,9 @@ export function buildScene(model: ReplayModel, metadata: ReplayMetadata, roster:
         entity.unit = unit;
         entity.options = info.Options ?? [];
         entity.status = initialStatus(descriptor, unit, entity.options, ms);
-        const spawn = stats.Data?.[String(player)]?.UnitData?.[String(net)]?.SpawnTime;
+        const record = stats.Data?.[String(player)]?.UnitData?.[String(net)];
+        entity.cost = recordedCost(record?.Cost) ?? recordedCost(info.Cost);
+        const spawn = record?.SpawnTime;
         if (spawn) offsets.push(ms - (spawn - start) * 1000);
       } else {
         const shot = Fields.parse(Fields.parse(descriptor.needBytes(3)).needBytes(1));
@@ -172,13 +180,14 @@ export function buildScene(model: ReplayModel, metadata: ReplayMetadata, roster:
     const end = e.end === null ? null : r2(seconds(e.end));
     if (e.unit !== undefined) {
       const row = unitTable.get(e.unit);
-      const variant = variantName(e.unit, e.options ?? []);
+      const variant = unitAppearance(e.unit, e.options ?? []);
       const status = e.status && alignStatus(e.status, seconds);
       units.push({
         id: e.id, player: e.player, unit: e.unit,
         kind: unitClass(row?.category ?? null, row?.role ?? null),
         // 游戏的名称表里有的名字带尾随空格
-        name: (variant ?? row?.name ?? "").trim() || `型号 #${e.unit}`,
+        name: (variant?.name ?? row?.name ?? "").trim() || `型号 #${e.unit}`,
+        thumbnail: variant?.thumbnail ?? null, cost: e.cost ?? null,
         foot: row?.type === 2,
         type: row?.type ?? null, role: row?.role ?? null,
         born, end, death: deathOf.get(e.id) ?? null, track: [], carried: [],

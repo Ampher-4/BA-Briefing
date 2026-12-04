@@ -4,26 +4,29 @@
 
 import data from "./variants.json";
 
-interface OptionRow { id: number; unit: number; mod: number; order: number; replace: number; name: string | null; suffix: string | null }
+type UnitRow = [number, string, string | null];
+interface OptionRow { id: number; unit: number; mod: number; order: number; replace: number; name: string | null; suffix: string | null; thumbnail: string | null }
 
-const units = new Map<number, string>((data.units as [number, string][]));
+const units = new Map((data.units as UnitRow[]).map(([id, name, thumbnail]) => [id, { name, thumbnail }]));
 const options = new Map<number, OptionRow>(
-  (data.options as [number, number, number, number, number, string | null, string | null][])
-    .map(([id, unit, mod, order, replace, name, suffix]) => [id, { id, unit, mod, order, replace, name, suffix }]),
+  (data.options as [number, number, number, number, number, string | null, string | null, string | null][])
+    .map(([id, unit, mod, order, replace, name, suffix, thumbnail]) => [id, { id, unit, mod, order, replace, name, suffix, thumbnail }]),
 );
 
-export function variantName(unit: number, optionIds: readonly number[]): string | null {
-  let name = units.get(unit);
-  if (name === undefined) return null;
+export function unitAppearance(unit: number, optionIds: readonly number[]) {
+  let base = units.get(unit);
+  if (!base) return null;
   const chosen = optionIds
     .map(id => options.get(id))
     .filter((o): o is OptionRow => o !== undefined && o.unit === unit)
     .sort((a, b) => a.order - b.order || a.mod - b.mod || a.id - b.id)
     .filter((o, i, list) => i === 0 || list[i - 1].id !== o.id);
-  for (const o of chosen) name = units.get(o.replace) ?? name;
+  for (const o of chosen) base = units.get(o.replace) ?? base;
+  let { name, thumbnail } = base;
   for (const o of chosen) {
+    if (o.thumbnail) thumbnail = o.thumbnail;
     if (o.name) name = o.name;
     else if (o.suffix !== null) name += o.suffix;
   }
-  return name;
+  return { name, thumbnail };
 }

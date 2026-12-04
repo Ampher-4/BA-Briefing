@@ -5,7 +5,7 @@ import "./style.css";
 import { importReplay } from "./import";
 import { componentNames, damageNames, stressNames } from "./replay/unit-status";
 import { sampleTrack } from "./replay/scene";
-import { teamPalette } from "./player-palette";
+import { teamPalette } from "./replay/player-palette";
 import { clock, replayThemes, ReplayViewer, type SceneFile } from "./replay";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -19,6 +19,7 @@ const viewer = new ReplayViewer($("viewer"), {
   theme: initialTheme,
   palette: teamPalette(initialTheme),
   optionsHost: $("replay-options"),
+  trailFilePrefix: "BA-Briefing",
   emptyText: EMPTY,
   globalKeys: true,
 });
@@ -129,7 +130,6 @@ async function open(source: File | SceneFile) {
   if (busy) return;
   const importing = source instanceof File;
   if (importing) {
-    $<HTMLDialogElement>("trail-dialog").close();
     void setGallery(false);
     showcaseDownload.abort();
     if (loadingShowcase) viewer.clear(EMPTY);
@@ -273,14 +273,7 @@ function sync() {
 
 viewer.onChange = sync;
 
-$("trail-open").onclick = async () => {
-  try {
-    const { openTrailExport } = await import("./trail-export");
-    if (!busy && viewer.scene) await openTrailExport(viewer, replayThemes.find(t => t.id === themeSelect.value) ?? initialTheme);
-  } catch {
-    showStatus("轨迹图工具加载失败，请重试。", true);
-  }
-};
+$("trail-open").onclick = () => { if (!busy) void viewer.openTrailMap(); };
 
 if (new URLSearchParams(location.search).has("models")) void setGallery(true);
 void openShowcase();

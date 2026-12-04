@@ -1,32 +1,57 @@
+import { ReplayStage, type Projection } from "./stage";
+import type { ReplayTheme } from "./theme";
+import type { ReplayViewer } from "./viewer";
 import { teamPalette } from "./player-palette";
-import { ReplayStage, type Projection } from "./replay/stage";
-import type { ReplayTheme, ReplayViewer } from "./replay";
+import template from "./trail-map.html?raw";
+import "./trail-map.css";
 import { ammoColor, buildTrails } from "./trail-geometry";
 
-const get = <T extends HTMLElement>(id: string) => document.getElementById("trail-" + id) as T;
-const input = (id: string) => get<HTMLInputElement>(id);
-const select = (id: string) => get<HTMLSelectElement>(id);
+type TrailSettings = { opacity: string; ammo: boolean; light: string; boxes: boolean; names: boolean; mode: string; drag: string };
+const previous = new WeakMap<ReplayViewer, TrailSettings>();
 
-export async function openTrailExport(viewer: ReplayViewer, theme: ReplayTheme) {
-  const scene = viewer.scene, surface = viewer.surfaceSnapshot(), dialog = get<HTMLDialogElement>("dialog");
-  if (!scene || !surface || dialog.open) return;
+export function mountTrailMap(viewer: ReplayViewer, theme: ReplayTheme, container: HTMLElement,
+                             save: HTMLButtonElement, prefix: string) {
+  const scene = viewer.scene, surface = viewer.surfaceSnapshot();
+  if (!scene || !surface) throw new Error("请先载入对局。");
+  container.innerHTML = template;
+  const get = <T extends HTMLElement = HTMLElement>(id: string) => container.querySelector<T>(".rv-trail-" + id)!;
+  const input = (id: string) => get<HTMLInputElement>(id);
+  const select = (id: string) => get<HTMLSelectElement>(id);
   const host = get("stage"), overlay = get<HTMLCanvasElement>("overlay");
-  const status = get("status"), settings = get("settings"), toggle = get("toggle");
-  const save = get<HTMLButtonElement>("save");
+  const status = get("status"), settings = get("settings");
+  const settingsToggle = document.createElement("button");
+  settingsToggle.type = "button";
+  settingsToggle.className = "rv-trail-settings-toggle";
+  container.append(settingsToggle);
   const projection = select("projection"), blur = input("blur"), opacity = input("opacity");
   const ammo = input("ammo"), light = input("light"), boxes = input("box"), names = input("name");
   const mode = select("colors"), drag = select("drag");
+  const saved = previous.get(viewer);
+  if (saved) {
+    opacity.value = saved.opacity;
+    ammo.checked = saved.ammo;
+    light.value = saved.light;
+    boxes.checked = saved.boxes;
+    names.checked = saved.names;
+    mode.value = saved.mode;
+    drag.value = saved.drag;
+  }
   const abort = new AbortController();
   const listen = (el: EventTarget, event: string, fn: EventListener) => el.addEventListener(event, fn, { signal: abort.signal });
   settings.hidden = false;
-  toggle.textContent = "收起设置"; toggle.setAttribute("aria-expanded", "true");
-  dialog.showModal();
+  settingsToggle.textContent = "收起设置";
+  settingsToggle.setAttribute("aria-expanded", "true");
   status.textContent = "正在生成轨迹…";
   save.disabled = true;
   let cleanup = () => {};
-  dialog.addEventListener("close", () => { abort.abort(); cleanup(); overlay.width = 1; }, { once: true });
-  listen(dialog, "keydown", e => e.stopPropagation());
-
+  let refreshColors: (theme: ReplayTheme) => void = () => {};
+  function dispose() {
+    previous.set(viewer, { opacity: opacity.value, ammo: ammo.checked, light: light.value,
+      boxes: boxes.checked, names: names.checked, mode: mode.value, drag: drag.value });
+    abort.abort();
+    cleanup();
+    container.replaceChildren();
+  }
   try {
     const stage = new ReplayStage(host, theme);
     cleanup = () => stage.dispose();
@@ -34,7 +59,15 @@ export async function openTrailExport(viewer: ReplayViewer, theme: ReplayTheme) 
     const layers = buildTrails(stage, scene, surface);
     stage.onFrame = layers.composite.render;
     cleanup = () => { layers.dispose(); stage.dispose(); };
-    const palette = teamPalette(theme), styles = palette.stylesFor(scene.players);
+    let colors = viewer.trailColors();
+    let styles = colors.styles ?? teamPalette(theme).stylesFor(scene.players);
+    refreshColors = nextTheme => {
+      theme = nextTheme;
+      colors = viewer.trailColors();
+      styles = colors.styles ?? teamPalette(theme).stylesFor(scene.players);
+      stage.setTheme(theme);
+      applySettings();
+    };
     const roster = [...scene.players].sort((a, b) => a.id - b.id);
     const players = new Map(roster.map(p => [p.id, p]));
     const title = scene.mapName || scene.map || "未知地图";
@@ -46,7 +79,7 @@ export async function openTrailExport(viewer: ReplayViewer, theme: ReplayTheme) 
       for (const slider of [blur, opacity, light]) slider.parentElement!.querySelector("output")!.value = slider.value + "%";
       for (const { player, object } of layers.units) {
         const team = players.get(player)?.team;
-        object.material.color.set((mode.value === "team" && team ? palette.teams[team] : styles.get(player)?.color) ?? theme.players.neutral);
+        object.material.color.set((mode.value === "team" && team ? colors.teams[team] : styles.get(player)?.color) ?? theme.players.neutral);
         object.material.opacity = opacity.valueAsNumber / 100;
         object.visible = object.material.opacity > 0;
       }
@@ -82,8 +115,8 @@ export async function openTrailExport(viewer: ReplayViewer, theme: ReplayTheme) 
       const cols = mode.value === "team" ? 1 : Math.max(1, Math.min(5, Math.floor((w - 86) / 108)));
       const cell = Math.min(138, (w - 86) / cols);
       const rows = (["alpha", "bravo"] as const).map(team => {
-        const entries = mode.value === "team" ? [{ name: "单位路线", color: palette.teams[team] }]
-          : roster.filter(p => p.team === team).map(p => ({ name: p.name || String(p.id), color: styles.get(p.id)!.color }));
+        const entries = mode.value === "team" ? [{ name: "单位路线", color: colors.teams[team] }]
+          : roster.filter(p => p.team === team).map(p => ({ name: p.name || String(p.id), color: styles.get(p.id)?.color ?? theme.players.neutral }));
         return { team, entries, count: Math.max(1, Math.ceil(entries.length / cols)) };
       });
       const boxH = 34 + rows.reduce((n, r) => n + r.count * 18, 0);
@@ -128,10 +161,10 @@ export async function openTrailExport(viewer: ReplayViewer, theme: ReplayTheme) 
     });
     listen(get("plus"), "click", () => stage.zoomAt(0.78));
     listen(get("minus"), "click", () => stage.zoomAt(1 / 0.78));
-    listen(toggle, "click", () => {
+    listen(settingsToggle, "click", () => {
       settings.hidden = !settings.hidden;
-      toggle.textContent = settings.hidden ? "展开设置" : "收起设置";
-      toggle.setAttribute("aria-expanded", String(!settings.hidden));
+      settingsToggle.textContent = settings.hidden ? "展开设置" : "收起设置";
+      settingsToggle.setAttribute("aria-expanded", String(!settings.hidden));
     });
     listen(save, "click", () => {
       const view = { width: stage.width, height: stage.height };
@@ -147,7 +180,7 @@ export async function openTrailExport(viewer: ReplayViewer, theme: ReplayTheme) 
         canvas.toBlob(blob => {
           if (!blob) { status.textContent = "PNG 生成失败，请重试。"; return; }
           const a = document.createElement("a");
-          a.href = URL.createObjectURL(blob); a.download = "BA-Briefing-" + scene.match + "-trails.png";
+          a.href = URL.createObjectURL(blob); a.download = prefix + "-" + scene.match + "-trails.png";
           a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
         });
       } catch {
@@ -156,14 +189,16 @@ export async function openTrailExport(viewer: ReplayViewer, theme: ReplayTheme) 
     });
     syncView();
     if (surface.minimap) status.textContent = "正在载入轨迹图底图…";
-    const hasMinimap = await layers.minimapReady;
-    if (abort.signal.aborted || !dialog.open) return;
-    status.textContent = hasMinimap
-      ? "弹药层包含记录的导弹轨迹和推算的射弹轨迹。"
-      : "底图不可用，保存的 PNG 将使用当前地形。";
-    save.disabled = false;
+    void layers.minimapReady.then(hasMinimap => {
+      if (abort.signal.aborted) return;
+      status.textContent = hasMinimap
+        ? "弹药层包含记录的导弹轨迹和推算的射弹轨迹。"
+        : "底图不可用，保存的 PNG 将使用当前地形。";
+      save.disabled = false;
+    });
   } catch (error) {
     cleanup(); cleanup = () => {};
     status.textContent = "无法生成轨迹图：" + (error as Error).message;
   }
+  return { dispose, refreshColors };
 }

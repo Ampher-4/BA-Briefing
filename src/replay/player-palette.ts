@@ -1,6 +1,6 @@
 import { Color } from "three";
 
-import type { PlayerStyle, ReplayTheme, ViewerPalette } from "./replay";
+import type { PlayerStyle, ReplayTheme, ViewerPalette } from "./index";
 
 /** 目标区固定使用阵营色。单位按本场完整名册、队内玩家 ID 顺序取色。 */
 export function teamPalette(theme: ReplayTheme): ViewerPalette {
