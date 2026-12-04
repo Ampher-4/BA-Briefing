@@ -82,6 +82,22 @@ const html = <K extends keyof HTMLElementTagNameMap>(tag: K, className = "", tex
   return node;
 };
 
+function percentOption(label: string, initial: number, onInput: (fraction: number) => void) {
+  const row = html("label", "rv-option-row", label);
+  const slider = html("input");
+  Object.assign(slider, { type: "range", min: "0", max: "100", step: "1", value: String(initial) });
+  slider.setAttribute("aria-label", label);
+  const amount = html("span", "rv-amount", initial + "%");
+  slider.setAttribute("aria-valuetext", amount.textContent!);
+  slider.oninput = () => {
+    amount.textContent = slider.value + "%";
+    slider.setAttribute("aria-valuetext", amount.textContent);
+    onInput(slider.valueAsNumber / 100);
+  };
+  row.append(slider, amount);
+  return row;
+}
+
 export class ReplayViewer {
   readonly root: HTMLDivElement;
   readonly stage: ReplayStage;
@@ -414,23 +430,14 @@ export class ReplayViewer {
       this.layerInputs.set(key, box);
       row.append(box, label);
       panel.append(row);
+      if (key === "unitLabels") panel.append(percentOption("标签不透明度", 100, value => this.badges.setOpacity(value)));
     }
     const projection = html("select");
     projection.append(new Option("正交", "orthographic"), new Option("透视", "perspective"));
     projection.onchange = () => this.stage.setProjection(projection.value as Projection);
     const projectionRow = html("label", "rv-option-row", "投影方式");
     projectionRow.append(projection);
-    const depth = html("input");
-    Object.assign(depth, { type: "range", min: "0", max: "100", step: "1", value: "0" });
-    depth.setAttribute("aria-label", "景深");
-    const amount = html("span", "rv-amount", "0%");
-    depth.oninput = () => {
-      amount.textContent = depth.value + "%";
-      this.stage.setDepthOfField(depth.valueAsNumber / 100);
-    };
-    const depthRow = html("label", "rv-option-row", "景深");
-    depthRow.append(depth, amount);
-    panel.append(projectionRow, depthRow);
+    panel.append(projectionRow, percentOption("景深", 0, value => this.stage.setDepthOfField(value)));
 
     if (this.options.optionsHost) {
       this.options.optionsHost.append(panel);

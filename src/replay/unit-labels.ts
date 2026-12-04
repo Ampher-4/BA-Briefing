@@ -20,10 +20,10 @@ function iconIndex(unit: SceneUnit) {
 }
 const componentSprites = ["LabelIcon_AimShoot", "LabelIcon_AmmoLoad", "LabelIcon_Optics", "LabelIcon_Mobility"];
 const names = ["Label_BG", "Label_Border", "Label_HP_Bg", "Label_HP_Outline", "Label_HP_Progress", "Label_StressGlow", ...componentSprites];
-const damageColors = ["#859097", "#ffc04d", "#ff5551"];
+const damageColors = [undefined, "#ffc04d", "#ff5551"];
 const stressColors = ["", "#ffd170", "#ff605f"];
 const labelScale = 0.9;
-const labelOpacity = 0.9;
+const foregroundOpacity = 0.9;
 const backgroundOpacity = 0.5;
 const pulsePeriod = 3.6;
 export interface LabelRect { left: number; top: number; right: number; bottom: number }
@@ -43,12 +43,20 @@ export class UnitLabels {
   private visible: Badge[] = [];
   private position = new Vector3();
   private started = false;
+  private opacity = foregroundOpacity;
   pulsing = false;
 
   constructor(private invalidate: () => void) {
     this.canvas.className = "rv-game-labels";
-    this.canvas.style.opacity = String(labelOpacity);
+    this.canvas.style.opacity = String(this.opacity);
     this.canvas.hidden = true;
+  }
+
+  setOpacity(fraction: number) {
+    this.opacity = foregroundOpacity * fraction;
+    this.canvas.style.opacity = String(this.opacity);
+    if (this.opacity === 0) this.hide();
+    this.invalidate();
   }
 
   private load() {
@@ -91,6 +99,7 @@ export class UnitLabels {
   }
 
   show(stage: ReplayStage, units: UnitLayer, scene: ReplayScene, time: number, animationTime: number, styles: Map<number, PlayerStyle>, reserved: LabelRect[]) {
+    if (this.opacity === 0) return;
     this.load();
     this.canvas.hidden = false;
     const { shown, pulsing } = this.render(this.ctx, stage, units, scene, time, animationTime, styles, reserved);
@@ -99,11 +108,12 @@ export class UnitLabels {
   }
 
   drawVideo(ctx: CanvasRenderingContext2D, stage: ReplayStage, units: UnitLayer, scene: ReplayScene, time: number, animationTime: number, styles: Map<number, PlayerStyle>) {
+    if (this.opacity === 0) return;
     this.exportCtx ??= document.createElement("canvas").getContext("2d")!;
     this.render(this.exportCtx, stage, units, scene, time, animationTime, styles, []);
     // 与页面的 CSS opacity 一致，整层合成一次，字形与描边的重叠处也能透出底图。
     ctx.save();
-    ctx.globalAlpha *= labelOpacity;
+    ctx.globalAlpha *= this.opacity;
     ctx.shadowBlur = 0;
     ctx.drawImage(this.exportCtx.canvas, 0, 0, stage.width, stage.height);
     ctx.restore();
@@ -159,9 +169,9 @@ export class UnitLabels {
       const img = this.sprite(name, tint);
       if (img) ctx.drawImage(img, x, y, w, h);
     };
-    // 整个画布最后还会乘以 labelOpacity。
+    // 滑条在合成整层时生效，底板与前景始终保持相同的比例。
     ctx.save();
-    ctx.globalAlpha = backgroundOpacity / labelOpacity;
+    ctx.globalAlpha = backgroundOpacity / foregroundOpacity;
     draw("Label_BG", -28, -44, 56, 44);
     ctx.restore();
     draw("Label_Border", -28, -44, 56, 44, color);
@@ -191,8 +201,8 @@ export class UnitLabels {
     const slots = state.components;
     if (slots) {
       componentSprites.forEach((name, i) => {
-        const damage = slots[i + 1];
-        draw(name, [-29, -18, 6, 17][i], i === 0 || i === 3 ? -18 : -13, 12, 12, damageColors[damage]);
+        const tint = damageColors[slots[i + 1]];
+        if (tint) draw(name, [-29, -18, 6, 17][i], i === 0 || i === 3 ? -18 : -13, 12, 12, tint);
       });
     }
     ctx.textAlign = "center";

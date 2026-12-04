@@ -197,12 +197,17 @@ function sync() {
   parts.replaceChildren();
   const slots = state?.components;
   if (!slots) parts.textContent = "—";
-  else componentNames.forEach((name, i) => {
-    const item = document.createElement("span");
-    item.dataset.level = String(slots[i + 1]);
-    item.textContent = `${name} ${damageNames[slots[i + 1]]}`;
-    parts.append(item);
-  });
+  else {
+    componentNames.forEach((name, i) => {
+      const level = slots[i + 1];
+      if (level === 0) return;
+      const item = document.createElement("span");
+      item.dataset.level = String(level);
+      item.textContent = `${name} ${damageNames[level]}`;
+      parts.append(item);
+    });
+    if (!parts.childElementCount) parts.textContent = "全部正常";
+  }
 }
 
 viewer.onChange = sync;
