@@ -25,6 +25,19 @@ const viewer = new ReplayViewer($("viewer"), {
   globalKeys: true,
 });
 
+const modelContext = (document as import("./production/session").WebDocument).modelContext;
+const production = window.isSecureContext && modelContext?.registerTool
+  ? import("./production/session").then(({ mountProduction }) =>
+      mountProduction(modelContext, viewer, import.meta.env.BASE_URL + "maps/", $("production-panel")))
+      .catch(error => { console.error("WebMCP initialization", error); return undefined; })
+  : undefined;
+if (production) {
+  modelContext?.waitForToolsUntil?.(production);
+  window.addEventListener("pagehide", event => {
+    if (!event.persisted) void production.then(p => p?.dispose());
+  });
+}
+
 const previewParams = new URLSearchParams(location.search);
 const labelPreview = previewParams.has("unit-labels");
 const soundPreview = previewParams.has("audio-preview")
@@ -116,6 +129,7 @@ const showcaseDownload = new AbortController();
 
 async function openShowcase() {
   const { signal } = showcaseDownload;
+  const loading = production?.then(p => p?.begin());
   showStatus(`正在载入 ${showcaseLabel}…`);
   try {
     const response = await fetch(`${import.meta.env.BASE_URL}showcase/10007718.json`, { signal });
@@ -123,7 +137,11 @@ async function openShowcase() {
     const scene: SceneFile = await response.json();
     if (!signal.aborted) await open(scene);
   } catch (error) {
-    if (!signal.aborted) showStatus(`载入展示对局失败：${(error as Error).message}`, true);
+    if (!signal.aborted) {
+      showStatus(`载入展示对局失败：${(error as Error).message}`, true);
+      const generation = await loading;
+      if (generation !== undefined) (await production)?.error(generation, (error as Error).message);
+    }
   }
 }
 
@@ -140,6 +158,7 @@ async function open(source: File | SceneFile) {
   } else {
     loadingShowcase = true;
   }
+  const loading = production?.then(p => p?.begin());
   const label = importing ? source.name : showcaseLabel;
   showStatus(`正在载入 ${label}…`);
   try {
@@ -182,12 +201,19 @@ async function open(source: File | SceneFile) {
       }
     }
     showMatch(scene, label, ms);
+    const generation = await loading;
+    if (generation !== undefined && (importing || !showcaseDownload.signal.aborted)) {
+      const tools = await production;
+      void tools?.ready(generation, scene).catch(error => tools.error(generation, String(error)));
+    }
     if (!importing && labelPreview && !soundPreview) {
       const panel = document.querySelector<HTMLElement>(".panel")!;
       if (panel.scrollHeight > panel.clientHeight) panel.scrollTop = panel.scrollHeight;
     }
     showStatus(`已载入 ${label}`);
   } catch (error) {
+    const generation = await loading;
+    if (generation !== undefined) (await production)?.error(generation, (error as Error).message);
     if (importing || !showcaseDownload.signal.aborted) showStatus(`${label}：${(error as Error).message}`, true);
   } finally {
     if (importing) {

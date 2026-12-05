@@ -210,3 +210,11 @@ body:has(.rv-ui-hidden) { height: 100dvh; grid-template-rows: minmax(0, 1fr); ov
 body:has(.rv-ui-hidden) :is(.bar, .panel) { display: none; }
 body:has(.rv-ui-hidden) main { grid-template-columns: minmax(0, 1fr); }
 body:has(.rv-ui-hidden) #viewer { height: 100%; }
+
+/* The production viewer renders full-resolution frames independently of the live camera. */
+.production-renderer { position: fixed; left: -200vw; top: 0; width: 960px; height: 540px; visibility: hidden; pointer-events: none; }
+#production-panel article { display: grid; gap: .4rem; padding-block: .6rem; border-bottom: 1px solid currentColor; }
+#production-panel h3 { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
+#production-panel img { display: block; width: 100%; height: auto; }
+#production-panel a { color: inherit; text-underline-offset: .2em; }
+.production-job { display: grid; gap: .3rem; }
