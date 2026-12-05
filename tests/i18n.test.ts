@@ -1,6 +1,7 @@
 import { afterEach, expect, it } from "vitest";
 import { isMessage, MessageError, resolveLocale, setLocale, t } from "../src/i18n";
-import english from "../src/i18n/en.json";
+import appEnglish from "../src/i18n/en.json";
+import replayEnglish from "../src/i18n/replay-en.json";
 import { modelSpecs } from "../src/replay/models";
 
 afterEach(() => setLocale("zh-CN"));
@@ -24,7 +25,7 @@ it("preserves interpolated user data and formats worker errors in the current la
 
 it("keeps all message arguments and supplies translations for game model descriptions", () => {
   const slots = (text: string) => text.match(/\{\d+\}/g)?.sort() ?? [];
-  for (const [source, translation] of Object.entries(english)) {
+  for (const [source, translation] of Object.entries({ ...replayEnglish, ...appEnglish })) {
     expect(slots(translation), source).toEqual(slots(source));
     expect(translation.trim(), source).not.toBe("");
   }

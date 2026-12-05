@@ -63,6 +63,11 @@ export function initLanguage(select: HTMLSelectElement) {
       }
     });
   });
+  window.addEventListener("storage", event => {
+    if (event.storageArea !== localStorage || (event.key !== null && event.key !== localeStorageKey)) return;
+    const linked = new URL(location.href).searchParams.get("lang");
+    setLocale(resolveLocale(linked, event.newValue, navigator.languages));
+  });
   select.onchange = () => {
     const locale = select.value as Locale;
     try { localStorage.setItem(localeStorageKey, locale); } catch { /* Keep the in-memory preference. */ }

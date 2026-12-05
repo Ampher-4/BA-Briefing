@@ -67,6 +67,8 @@ for (const file of incoming) {
   count++;
 }
 
+// Replay messages travel with the renderer. Web-only messages stay in src/i18n/en.json.
+await cp(path.join(bax, 'src/i18n/replay-en.json'), path.join(here, 'src/i18n/replay-en.json'));
 await cp(path.join(bax, 'src/replay-soundbank'), path.join(here, 'src/replay-soundbank'), { recursive: true });
 
 // 地图资源：BAX 的 tools/replay-maps/pack_maps.py 生成的 public/replay-maps

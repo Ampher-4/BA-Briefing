@@ -1,4 +1,7 @@
-import english from "./en.json";
+import appEnglish from "./en.json";
+import replayEnglish from "./replay-en.json";
+
+const english = { ...replayEnglish, ...appEnglish };
 
 export type Locale = "zh-CN" | "en";
 export type Message = keyof typeof english;

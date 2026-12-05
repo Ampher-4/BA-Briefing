@@ -46,3 +46,5 @@ CI 会在每个推送和拉取请求上跑同样的三步。
 ## 版本
 
 版本号遵循语义化版本，写在 `package.json` 里；发布时在 `main` 上打附注标签 `vX.Y.Z`，并在 [CHANGELOG.md](CHANGELOG.md) 里记一节。
+
+回放渲染器的英文文案在 BAX 的 `src/i18n/replay-en.json` 维护，随 `npm run sync` 同步。本站导入、地图预览等页面专用文案放在 `src/i18n/en.json`。

@@ -1,4 +1,5 @@
-import { t } from "./i18n";
+import { bindText } from "./i18n/dom";
+import { MessageError, t } from "./i18n";
 import { Vector3 } from "three";
 import { findMap, loadMapIndex, loadReplayMap, type MapEntry, type ReplayMap } from "./replay/maps";
 import { lightUniforms } from "./replay/materials";
@@ -75,10 +76,10 @@ export function mountMapPreview(dialog: HTMLDialogElement, theme: ReplayTheme, p
     retry.hidden = true;
     try {
       if (!entries.length) {
-        status.textContent = t("正在读取地图列表…");
+        bindText(status, () => t("正在读取地图列表…"));
         entries = await loadMapIndex(base);
         if (signal.aborted) return;
-        if (!entries.length) throw new Error(t("地图列表为空"));
+        if (!entries.length) throw new MessageError("地图列表为空");
         choice.replaceChildren(...entries.map(e => new Option(e.scene, e.slug)));
         choice.value = (entries.find(e => e.slug === preferred) ?? findMap(entries, preferred)
           ?? entries.find(e => e.slug === "central-village") ?? entries[0]).slug;
@@ -87,7 +88,7 @@ export function mountMapPreview(dialog: HTMLDialogElement, theme: ReplayTheme, p
       clearMap();
       while (!signal.aborted) {
         const entry = entries.find(e => e.slug === choice.value)!;
-        status.textContent = t("正在载入 {0}…", entry.scene);
+        bindText(status, () => t("正在载入 {0}…", entry.scene));
         let next: ReplayMap;
         try { next = await loadReplayMap(base, entry, light, theme); }
         catch (error) {
@@ -103,7 +104,7 @@ export function mountMapPreview(dialog: HTMLDialogElement, theme: ReplayTheme, p
       }
     } catch (error) {
       if (!signal.aborted) {
-        status.textContent = t("地图加载失败（{0}）", error instanceof Error ? error.message : String(error));
+        bindText(status, () => t("地图加载失败（{0}）", error instanceof Error ? error.message : String(error)));
         retry.hidden = false;
       }
     } finally { loading = false; }
