@@ -74,6 +74,9 @@ BAX 的 Rust 场景导出也包含 `buildingDestructions`。旧场景文件缺�
 - `objectives`：目标区编号、名称与轮廓。
 - `layouts`：开局布局，`matchmaking` 为排位，其余按双方人数（如 `"2v2"`）。
 - `heights`：高度网格的列数、行数、间距（30 米）、原点和缩放。`terrain-heights.bin` 是小端 int16，单位分米，第 0 行在北边。
+- `buildingGround` 为可选的楼区地形修正。每个受影响的地形单元细分为 8 × 8 格，按分米记录各顶点相对于原三角面的下降量。路面和贴地单位共用修正后的高度。
+
+从游戏资源重建时，先运行 `scripts/export-building-ground.py`，再运行 `scripts/export-roads.py`，两个脚本都接受 `--game`、`--tools`、`--maps` 和可选的 `--scene`。前者将屋面与地形三角面相交的区域对齐到 Unity TerrainData，港区船体取附近水位；后者按同一套细分三角形切割道路。抬高的桥面周围保留原有高程。
 
 `roads` 指向压缩的路面三角网格。导出脚本 `scripts/export-roads.py` 读取游戏场景里的道路、桥面及机场铺装网格，用地表分类轮廓补齐其余路段和停机坪。网格沿地形三角形边界切分，显示时与地形共享高程、林冠、光照及主题。脚本的 `--svg-out` 参数可单独导出补绘的轮廓。
 

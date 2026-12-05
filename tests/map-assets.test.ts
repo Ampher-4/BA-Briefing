@@ -1,8 +1,9 @@
 import { readFile } from "node:fs/promises";
-import { Color, DataTexture, InstancedMesh, Matrix4, ShaderMaterial, Vector3 } from "three";
+import { Color, DataTexture, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Raycaster, ShaderMaterial, Vector3 } from "three";
 import { expect, test } from "vitest";
 
 import { coverMap } from "../src/replay/cover";
+import { applyBuildingGround } from "../src/replay/building-ground";
 import type { MapEntry, MapInfo } from "../src/replay/maps";
 import { heightfieldTerrain, loadBuildingTemplates } from "../src/replay/terrain";
 import { roadGeometry } from "../src/replay/roads";
@@ -11,6 +12,23 @@ import { briefingTheme } from "../src/replay/theme";
 
 const maps = new URL("../public/maps/", import.meta.url);
 const read = (file: string) => readFile(new URL(file, maps));
+
+test("local building ground and its height queries meet the neighbouring terrain at the cell edge", () => {
+  const geometry = new PlaneGeometry(16, 16, 2, 2).rotateX(-Math.PI/2);
+  const detail = new Uint16Array(3 + 81);
+  detail.set([2, 8, 0]);
+  detail[3 + 4*9 + 4] = 30;
+  const height = applyBuildingGround(geometry, { xmin: -8, xmax: 8, zmin: -8, zmax: 8 }, 2, detail.buffer, () => 0);
+  const mesh = new Mesh(geometry, new MeshBasicMaterial());
+  const ray = new Raycaster();
+  for (const [x,z,expected] of [[-4,-4,-3],[-4.5,-4,-1.5],[-4,-3.75,-2.25],[-4.5,-4.5,0],[0,-4,0],[4,4,0]]) {
+    ray.set(new Vector3(x,10,z), new Vector3(0,-1,0));
+    expect(ray.intersectObject(mesh)[0]?.point.y).toBeCloseTo(expected);
+    expect(height(x,z)).toBeCloseTo(expected);
+  }
+  geometry.dispose();
+  mesh.material.dispose();
+});
 
 test("each playable map resolves its buildings and the cover grid spans its actual bounds", async () => {
   const entries: MapEntry[] = JSON.parse((await read("index.json")).toString());
