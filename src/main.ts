@@ -1,5 +1,7 @@
 // 独立回放查看器：右侧栏导入游戏的回放压缩包，在 Web Worker 里整理成场景后交给 ReplayViewer 播放。
 
+import { getLocale, label, onLocaleChange, t, type Message } from "./i18n";
+import { bindAttribute, bindText, initLanguage } from "./i18n/dom";
 import "./style.css";
 
 import { importReplay } from "./import";
@@ -11,10 +13,14 @@ import { clock, replayThemes, ReplayViewer, type SceneFile } from "./replay";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
+initLanguage($<HTMLSelectElement>("language"));
+
 const EMPTY = "把游戏的回放文件（ru_fight_<比赛编号>.replay.zip）拖进页面，或在右侧选择。\n文件只在浏览器里解析，不会上传。";
 const THEME_KEY = "ba-replay.theme";
 
-const initialTheme = replayThemes.find(t => t.id === localStorage.getItem(THEME_KEY)) ?? replayThemes[0];
+let savedTheme: string | null = null;
+try { savedTheme = localStorage.getItem(THEME_KEY); } catch { /* Storage is optional. */ }
+const initialTheme = replayThemes.find(theme => theme.id === savedTheme) ?? replayThemes[0];
 const viewer = new ReplayViewer($("viewer"), {
   maps: `${import.meta.env.BASE_URL}maps/`,
   theme: initialTheme,
@@ -44,20 +50,32 @@ const labelPreview = previewParams.has("unit-labels");
 const soundPreview = previewParams.has("audio-preview")
   ? import("./audio-preview").then(module => module.mountAudioPreview(viewer))
   : null;
-if (soundPreview) document.querySelector<HTMLAnchorElement>(".showcase")!.search = "?showcase=10007718&audio-preview";
+function updateShowcaseLink() {
+  const link = document.querySelector<HTMLAnchorElement>(".showcase")!;
+  const params = new URLSearchParams({ showcase: "10007718" });
+  if (soundPreview) params.set("audio-preview", "");
+  if (new URLSearchParams(location.search).has("lang")) params.set("lang", getLocale());
+  link.search = params.toString();
+}
+updateShowcaseLink();
+onLocaleChange(updateShowcaseLink);
 
 // ---------------------------------------------------------------- 主题
 
 const themeSelect = $<HTMLSelectElement>("theme");
 const useColors = mountLegendEditor(viewer, initialTheme, sync);
-for (const t of replayThemes) themeSelect.add(new Option(t.label, t.id));
-themeSelect.value = localStorage.getItem(THEME_KEY) ?? replayThemes[0].id;
+for (const theme of replayThemes) {
+  const option = new Option("", theme.id);
+  bindText(option, () => label(theme.label));
+  themeSelect.add(option);
+}
+themeSelect.value = initialTheme.id;
 themeSelect.onchange = () => {
   const theme = replayThemes.find(t => t.id === themeSelect.value);
   if (!theme) return;
   useColors(theme);
   void gallery?.then(g => g.setTheme(theme));
-  localStorage.setItem(THEME_KEY, theme.id);
+  try { localStorage.setItem(THEME_KEY, theme.id); } catch { /* Keep the current theme for this session. */ }
 };
 
 // ---------------------------------------------------------------- 单位模型图鉴
@@ -97,7 +115,7 @@ async function setGallery(on: boolean) {
   } catch {
     gallery = null;
     if (galleryOpen) void setGallery(false);
-    showStatus("单位模型加载失败，请重试。", true);
+    showStatus(() => t("单位模型加载失败，请重试。"), true);
   }
 }
 
@@ -137,7 +155,7 @@ async function openMapPreview() {
   const choice = $<HTMLSelectElement>("map-choice");
   choice.disabled = true;
   choice.replaceChildren();
-  $("map-status").textContent = "正在打开地图预览…";
+  bindText($("map-status"), () => t("正在打开地图预览…"));
   $("map-retry").hidden = true;
   mapDialog.showModal();
   mapPreviewUrl(preferred ?? "");
@@ -146,7 +164,7 @@ async function openMapPreview() {
     if (mapDialog.open && !session.signal.aborted) mountMapPreview(mapDialog, replayThemes.find(t => t.id === themeSelect.value) ?? initialTheme,
       preferred, session.signal, mapPreviewUrl);
   } catch {
-    if (!session.signal.aborted) $("map-status").textContent = "地图预览初始化失败，请关闭后重试。";
+    if (!session.signal.aborted) bindText($("map-status"), () => t("地图预览初始化失败，请关闭后重试。"));
   }
 }
 
@@ -173,19 +191,19 @@ const importStatus = $("import-status");
 let busy = false;
 let loadingShowcase = false;
 
-function showStatus(text: string, error = false) {
-  importStatus.textContent = text;
+function showStatus(render: () => string, error = false) {
+  bindText(importStatus, render);
   importStatus.classList.toggle("error", error);
   importStatus.setAttribute("role", error ? "alert" : "status");
 }
 
-const showcaseLabel = "Central Village 展示对局";
+const showcaseLabel = () => t("Central Village 展示对局");
 const showcaseDownload = new AbortController();
 
 async function openShowcase() {
   const { signal } = showcaseDownload;
   const loading = production?.then(p => p?.begin());
-  showStatus(`正在载入 ${showcaseLabel}…`);
+  showStatus(() => t("正在载入 {0}…", showcaseLabel()));
   try {
     const response = await fetch(`${import.meta.env.BASE_URL}showcase/10007718.json`, { signal });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -193,7 +211,7 @@ async function openShowcase() {
     if (!signal.aborted) await open(scene);
   } catch (error) {
     if (!signal.aborted) {
-      showStatus(`载入展示对局失败：${(error as Error).message}`, true);
+      showStatus(() => t("载入展示对局失败：{0}", (error as Error).message), true);
       const generation = await loading;
       if (generation !== undefined) (await production)?.error(generation, (error as Error).message);
     }
@@ -215,8 +233,9 @@ async function open(source: File | SceneFile) {
     loadingShowcase = true;
   }
   const loading = production?.then(p => p?.begin());
-  const label = importing ? source.name : showcaseLabel;
-  showStatus(`正在载入 ${label}…`);
+  const fileName = importing ? source.name : null;
+  const fileLabel = fileName === null ? showcaseLabel : () => fileName;
+  showStatus(() => t("正在载入 {0}…", fileLabel()));
   try {
     const { scene, ms } = importing ? await importReplay(source) : { scene: source, ms: undefined };
     await viewer.load(scene, null);
@@ -257,7 +276,7 @@ async function open(source: File | SceneFile) {
         viewer.seek(30 * 60 + 30);
       }
     }
-    showMatch(scene, label, ms);
+    showMatch(scene, fileLabel, ms);
     const generation = await loading;
     if (generation !== undefined && (importing || !showcaseDownload.signal.aborted)) {
       const tools = await production;
@@ -267,11 +286,11 @@ async function open(source: File | SceneFile) {
       const panel = document.querySelector<HTMLElement>(".panel")!;
       if (panel.scrollHeight > panel.clientHeight) panel.scrollTop = panel.scrollHeight;
     }
-    showStatus(`已载入 ${label}`);
+    showStatus(() => t("已载入 {0}", fileLabel()));
   } catch (error) {
     const generation = await loading;
     if (generation !== undefined) (await production)?.error(generation, (error as Error).message);
-    if (importing || !showcaseDownload.signal.aborted) showStatus(`${label}：${(error as Error).message}`, true);
+    if (importing || !showcaseDownload.signal.aborted) showStatus(() => t("{0}：{1}", fileLabel(), (error as Error).message), true);
   } finally {
     if (importing) {
       busy = false;
@@ -309,9 +328,9 @@ window.addEventListener("drop", e => {
 
 const teamName = (team: string | null) => (team === "alpha" ? "Alpha" : team === "bravo" ? "Bravo" : "—");
 
-function showMatch(scene: SceneFile, fileName: string, ms?: number) {
-  const rows: [string, string][] = [
-    ["地图", scene.mapName || scene.map || "未知"],
+function showMatch(scene: SceneFile, fileName: () => string, ms?: number) {
+  const rows: [Message, string][] = [
+    ["地图", scene.mapName || scene.map || ""],
     ["比赛编号", String(scene.match)],
     ["时长", clock(scene.duration)],
     ["胜方", teamName(scene.winner)],
@@ -322,11 +341,12 @@ function showMatch(scene: SceneFile, fileName: string, ms?: number) {
   const info = $("match-info");
   info.replaceChildren(...rows.flatMap(([k, v]) => {
     const dt = document.createElement("dt"), dd = document.createElement("dd");
-    dt.textContent = k;
-    dd.textContent = v;
+    bindText(dt, () => t(k));
+    if (v) dd.textContent = v;
+    else bindText(dd, () => t("未知"));
     return [dt, dd];
   }));
-  info.title = fileName;
+  bindAttribute(info, "title", fileName);
 
   $("match-card").hidden = false;
   sync();
@@ -352,7 +372,7 @@ function sync() {
   $("unit-life").textContent = [card.status, card.radar].filter(Boolean).join(" · ");
   const state = card.readings;
   $("unit-hp").textContent = state?.health == null ? "—" : `${Number(state.health.toFixed(1))} / ${state.maxHealth ?? "?"}`;
-  $("unit-stress").textContent = state?.stressLevel == null ? (state?.stressImmune ? "不受压制" : "—") : `${stressNames[state.stressLevel]} · ${Math.round(state.stressRatio! * 100)}%`;
+  $("unit-stress").textContent = state?.stressLevel == null ? (state?.stressImmune ? t("不受压制") : "—") : `${t(stressNames[state.stressLevel])} · ${Math.round(state.stressRatio! * 100)}%`;
   const parts = $("unit-components");
   parts.replaceChildren();
   const slots = state?.components;
@@ -363,14 +383,15 @@ function sync() {
       if (level === 0) return;
       const item = document.createElement("span");
       item.dataset.level = String(level);
-      item.textContent = `${name} ${damageNames[level]}`;
+      item.textContent = `${t(name)} ${t(damageNames[level])}`;
       parts.append(item);
     });
-    if (!parts.childElementCount) parts.textContent = "全部正常";
+    if (!parts.childElementCount) parts.textContent = t("全部正常");
   }
 }
 
 viewer.onChange = sync;
+onLocaleChange(sync);
 
 $("trail-open").onclick = () => { if (!busy) void viewer.openTrailMap(); };
 

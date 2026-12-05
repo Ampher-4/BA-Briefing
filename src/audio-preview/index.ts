@@ -1,3 +1,5 @@
+import { label, t } from "../i18n";
+import { bindText } from "../i18n/dom";
 import type { ReplayViewer } from "../replay";
 import type { Cue } from "../replay/sound-events";
 
@@ -48,13 +50,13 @@ export function mountAudioPreview(viewer: ReplayViewer) {
     const ok = await viewer.prepareAudio();
     if (token !== request) return false;
     note.hidden = ok;
-    note.textContent = ok ? "" : "音效载入失败，可再次点击试听。";
+    bindText(note, () => ok ? "" : t("音效载入失败，可再次点击试听。"));
     return ok;
   }
-  function addButton(host: HTMLElement, label: string, click: () => void) {
+  function addButton(host: HTMLElement, source: string, click: () => void) {
     const button = document.createElement("button");
     button.type = "button";
-    button.textContent = label;
+    bindText(button, () => label(source));
     button.onclick = click;
     host.append(button);
     return button;

@@ -1,3 +1,4 @@
+import { t as translate } from "../i18n";
 import { sampleTrack, shotFlight, unitPhase, type Point3, type ReplayScene, type SceneUnit } from "../replay/scene";
 import { framesOf, ProductionError, type Draft, type Input, type kinds } from "./contracts";
 
@@ -37,7 +38,7 @@ export class ReplayIndex {
 
   unit(id: number) {
     const unit = this.scene.byId.get(id);
-    if (!unit) throw new ProductionError("UNKNOWN_ID", "未知单位 #" + id, "unitId");
+    if (!unit) throw new ProductionError("UNKNOWN_ID", translate("未知单位 #{0}", id), "unitId");
     return unit;
   }
 

@@ -10,18 +10,23 @@ const here = path.resolve(import.meta.dirname, '..');
 
 const from = path.join(bax, 'src/replay'), to = path.join(here, 'src/replay');
 const webOnly = new Set(['unit-class.ts', 'stage-controls.ts']);
-const cameraFiles = ['stage.ts', 'viewer.ts', 'viewer.css', 'trail-map.ts', 'trail-map.html', 'trail-map.css'];
+// Merge files with web-specific controls or localization against their BAX ancestor.
+const mergedFiles = [
+  'stage.ts', 'viewer.ts', 'viewer.css', 'trail-map.ts', 'trail-map.html', 'trail-map.css',
+  'building-ground.ts', 'death-timeline.ts', 'kill-feed.ts', 'maps.ts', 'playback.ts', 'roads.ts',
+  'scene.ts', 'terrain.ts', 'unit-labels.ts', 'video-encoder.ts', 'video-export.ts', 'video-preview.ts',
+];
 const baseFile = path.join(import.meta.dirname, 'replay-sync-base.txt');
 const base = (await readFile(baseFile, 'utf8')).trim();
 const git = (...args) => execFileSync('git', args, { cwd: bax, encoding: 'utf8' });
 const nextBase = git('rev-parse', 'HEAD').trim();
 
-// Merge the desktop changes into the web camera files before replacing any assets.
+// Resolve desktop changes before replacing any assets.
 // Normalise checkout line endings so a Windows checkout also merges with Git blobs.
-const camera = new Map();
+const mergedSources = new Map();
 const temp = await mkdtemp(path.join(tmpdir(), 'ba-replay-sync-'));
 try {
-  for (const file of cameraFiles) {
+  for (const file of mergedFiles) {
     const ours = (await readFile(path.join(to, file), 'utf8')).replaceAll('\r\n', '\n');
     const theirs = (await readFile(path.join(from, file), 'utf8')).replaceAll('\r\n', '\n');
     const ancestor = git('show', base + ':src/replay/' + file).replaceAll('\r\n', '\n');
@@ -33,7 +38,7 @@ try {
       try { merged = git('merge-file', '-p', ...files); }
       catch (error) { throw new Error('请先合并 src/replay/' + file + ' 与 BAX 自 ' + base + ' 以来的改动。', { cause: error }); }
     }
-    camera.set(file, merged);
+    mergedSources.set(file, merged);
   }
 } finally {
   await rm(temp, { recursive: true, force: true });
@@ -41,13 +46,13 @@ try {
 
 const incoming = new Set(await readdir(from));
 for (const file of await readdir(to)) {
-  if (!camera.has(file) && !webOnly.has(file)) await rm(path.join(to, file), { recursive: true });
+  if (!mergedSources.has(file) && !webOnly.has(file)) await rm(path.join(to, file), { recursive: true });
 }
 let count = 0;
 for (const file of incoming) {
   if (webOnly.has(file)) continue;
-  if (camera.has(file)) {
-    await writeFile(path.join(to, file), camera.get(file));
+  if (mergedSources.has(file)) {
+    await writeFile(path.join(to, file), mergedSources.get(file));
     count++;
     continue;
   }

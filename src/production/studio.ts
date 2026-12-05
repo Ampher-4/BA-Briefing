@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { Vector3 } from "three";
 import { ReplayViewer, replayThemes, type SceneFile } from "../replay";
 import type { Point3 } from "../replay/scene";
@@ -40,11 +41,11 @@ export class ShotStudio {
     return ready;
   }
 
-  private mustPosition(id: number, t: number) {
-    const p = this.index.position(id, t);
+  private mustPosition(id: number, time: number) {
+    const p = this.index.position(id, time);
     if (p) return p;
     const u = this.index.unit(id);
-    throw new ProductionError("NO_POSITION", "#" + id + " 在此刻没有位置。可检查 " + u.born + "–" + (u.end ?? this.file.duration) + " 秒。", "camera");
+    throw new ProductionError("NO_POSITION", t("#{0} 在此刻没有位置。可检查 {1}–{2} 秒。", id, u.born, u.end ?? this.file.duration), "camera");
   }
 
   private setPose(viewer: ReplayViewer, pose: Pose) {

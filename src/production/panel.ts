@@ -1,3 +1,5 @@
+import { t, type Message } from "../i18n";
+import { bindAttribute, bindText } from "../i18n/dom";
 import type { Recipe } from "./contracts";
 
 export class ProductionPanel {
@@ -8,11 +10,11 @@ export class ProductionPanel {
     this.root.append(this.body);
   }
 
-  private download(host: HTMLElement, label: string, name: string, blob: Blob) {
+  private download(host: HTMLElement, source: Message, name: string, blob: Blob) {
     const link = document.createElement("a");
     const url = URL.createObjectURL(blob);
     this.urls.push(url);
-    link.href = url; link.download = name; link.textContent = label;
+    link.href = url; link.download = name; bindText(link, () => t(source));
     host.append(link);
   }
 
@@ -30,7 +32,7 @@ export class ProductionPanel {
   preview(id: string, frame: number, url: string) {
     const card = this.cards.get(id)!;
     const image = card.querySelector("img") ?? document.createElement("img");
-    image.alt = "镜头预览 · 第 " + frame + " 帧"; image.src = url;
+    bindAttribute(image, "alt", () => t("镜头预览 · 第 {0} 帧", frame)); image.src = url;
     card.append(image);
   }
 
@@ -38,12 +40,12 @@ export class ProductionPanel {
     const row = document.createElement("div"), status = document.createElement("span"), button = document.createElement("button");
     row.className = "production-job";
     status.setAttribute("role", "status");
-    button.type = "button"; button.textContent = "取消导出"; button.onclick = cancel;
+    button.type = "button"; bindText(button, () => t("取消导出")); button.onclick = cancel;
     row.append(status, button);
     this.cards.get(id)!.append(row);
     return {
-      progress: (done: number,total: number) => { status.textContent = "导出 " + done + " / " + total + " 帧"; },
-      finish: (message: string) => { status.textContent = message; button.remove(); },
+      progress: (done: number,total: number) => { bindText(status, () => t("导出 {0} / {1} 帧", done, total)); },
+      finish: (message: () => string) => { bindText(status, message); button.remove(); },
       files: (name: string, video: Blob, cues: unknown) => {
         this.download(row, "下载 MP4", name + ".mp4", video);
         this.download(row, "剪辑提示点 JSON", name + ".cues.json", jsonBlob(cues));

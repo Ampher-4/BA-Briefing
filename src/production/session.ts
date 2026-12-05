@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { ReplayViewer, SceneFile } from "../replay";
 import { toJSONSchema } from "zod";
 import { framesOf, inputs, ProductionError, timeOf, type Input, type Recipe, type Tool } from "./contracts";
@@ -30,7 +31,7 @@ interface Job {
 function failure(error: unknown) {
   if (error instanceof ProductionError) return { code: error.code, message: error.message, field: error.field };
   if (error instanceof DOMException && error.name === "NotSupportedError") return { code: "UNSUPPORTED_OUTPUT", message: error.message };
-  if (error instanceof DOMException && error.name === "AbortError") return { code: "CANCELLED", message: "操作已取消。" };
+  if (error instanceof DOMException && error.name === "AbortError") return { code: "CANCELLED", message: t("操作已取消。") };
   return { code: "RENDER_FAILED", message: error instanceof Error ? error.message : String(error) };
 }
 
@@ -143,11 +144,11 @@ class ActiveReplay {
       const name = shot.name.replace(/[<>:"/\\|?*]/g, "_") + "-" + shot.output.fps + "fps";
       job.fileName = name + ".mp4"; job.cues = this.studio.index.cues(shot);
       row.files(name, blob, { version: 1, fingerprint: shot.fingerprint, inSec: shot.inSec, speed: shot.speed, fps: shot.output.fps, cues: job.cues });
-      job.completedFrames = job.totalFrames; job.state = "ready"; row.finish("已完成 · " + job.totalFrames + " 帧");
+      job.completedFrames = job.totalFrames; job.state = "ready"; row.finish(() => t("已完成 · {0} 帧", job.totalFrames));
     } catch (error) {
       job.state = signal.aborted ? "cancelled" : "failed";
       if (!signal.aborted) job.error = failure(error);
-      row.finish(job.error?.message ?? "已取消");
+      row.finish(() => job.error?.message ?? t("已取消"));
     } finally { this.pending = undefined; }
   }
 

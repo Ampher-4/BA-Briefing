@@ -3,6 +3,8 @@
 // 顶部的“地图尺度”按回放的默认视角和屏幕尺寸画出全部单位模型，本机、队友、对手各一行，用来比大小和配色。
 // 卡片移植自 BAX 预览页的模型图鉴（dev/replay.html?tab=models，src/dev/replay-preview.ts 的 createGallery）。
 
+import { getLocale, label, t } from "./i18n";
+import { bindAttribute, bindText } from "./i18n/dom";
 import "./unit-gallery.css";
 
 import { Color, OrthographicCamera, Scene, Vector3, WebGLRenderer } from "three";
@@ -39,10 +41,10 @@ const AIR_PX = 16;
 const isProjectile = (kind: ModelKind): kind is (typeof projectileModelKinds)[number] =>
   (projectileModelKinds as readonly string[]).includes(kind);
 
-const node = <K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text = "") => {
+const node = <K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text: string | (() => string) = "") => {
   const el = document.createElement(tag);
   if (className) el.className = className;
-  if (text) el.textContent = text;
+  if (text) bindText(el, typeof text === "function" ? text : () => label(text));
   return el;
 };
 
@@ -61,10 +63,10 @@ function catalog() {
   return sorted;
 }
 
-function segmented<T extends string>(label: string, options: [T, string][], initial: T, onPick: (value: T) => void) {
+function segmented<T extends string>(groupLabel: string, options: [T, string][], initial: T, onPick: (value: T) => void) {
   const group = node("div", "ug-seg");
   group.setAttribute("role", "group");
-  group.setAttribute("aria-label", label);
+  bindAttribute(group, "aria-label", () => label(groupLabel));
   const buttons = options.map(([value, text]) => {
     const button = node("button", "", text);
     button.type = "button";
@@ -98,7 +100,7 @@ export function mountUnitGallery(host: HTMLElement, initialTheme: ReplayTheme, o
   const intro = node("div");
   const title = node("h2", "", "单位模型");
   title.id = "ug-title";
-  intro.append(title, node("p", "", `${unitModelKinds.length} 种单位模型、${projectileModelKinds.length} 种射弹。拖动卡片里的模型可以转动，双击复位。`));
+  intro.append(title, node("p", "", () => t("{0} 种单位模型、{1} 种射弹。拖动卡片里的模型可以转动，双击复位。", unitModelKinds.length, projectileModelKinds.length)));
   const close = node("button", "ug-close", "返回回放");
   close.type = "button";
   close.onclick = onClose;
@@ -155,17 +157,17 @@ export function mountUnitGallery(host: HTMLElement, initialTheme: ReplayTheme, o
     const model = unitModel(kind);
     const card = node("article", "ug-card");
     const view = node("div", "ug-view");
-    view.title = "拖动转动，双击复位";
+    bindAttribute(view, "title", () => t("拖动转动，双击复位"));
     const heading = node("h3", "", model.spec.label);
     heading.append(node("code", "", kind));
     const parts = node("ul");
     for (const part of model.spec.parts) parts.append(node("li", "", part));
-    const meta = node("small", "", `${model.triangles} 个三角面 · 地图上约 ${model.spec.screenPx} px · 近看 ${model.spec.minWorld} m`);
+    const meta = node("small", "", () => t("{0} 个三角面 · 地图上约 {1} px · 近看 {2} m", model.triangles, model.spec.screenPx, model.spec.minWorld));
     card.append(view, heading, node("p", "", model.spec.cue), parts);
     const list = names.get(kind) ?? [];
     if (list.length) {
       const units = node("details", "ug-units");
-      units.append(node("summary", "", `${isProjectile(kind) ? "弹药表" : "单位表"} ${list.length} 种`), node("p", "", list.join("、")));
+      units.append(node("summary", "", () => t(isProjectile(kind) ? "弹药表 {0} 种" : "单位表 {0} 种", list.length)), node("p", "", () => list.join(getLocale() === "en" ? ", " : "、")));
       card.append(units);
     }
     card.append(meta);

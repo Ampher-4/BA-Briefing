@@ -1,3 +1,4 @@
+import { label } from "../i18n";
 import { z } from "zod";
 
 const number = z.number();
@@ -46,7 +47,7 @@ export const inputs = {
 export type Tool = keyof typeof inputs;
 export type Input<K extends Tool> = z.infer<(typeof inputs)[K]>;
 export class ProductionError extends Error {
-  constructor(readonly code: string, message: string, readonly field?: string) { super(message); }
+  constructor(readonly code: string, message: string, readonly field?: string) { super(label(message)); }
 }
 export const framesOf = (shot: Draft) => Math.max(1, Math.ceil((shot.outSec - shot.inSec) * shot.output.fps / shot.speed - 1e-8));
 export const timeOf = (shot: Draft, frame: number) => shot.inSec + frame * shot.speed / shot.output.fps;

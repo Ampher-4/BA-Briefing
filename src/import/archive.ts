@@ -25,7 +25,7 @@ export function readArchive(bytes: Uint8Array): SceneFile {
     if (manifestSize === undefined) throw new WireError("这不是回放文件：压缩包里没有 manifest.json");
     if (manifestSize > LIMITS.manifest) throw new WireError("回放内容大小异常");
     const manifest = json<Manifest>(unzipSync(bytes, { filter: f => f.name === "manifest.json" })["manifest.json"]);
-    if (manifest.formatVersion !== 1) throw new WireError(`暂不支持回放格式 ${manifest.formatVersion}`);
+    if (manifest.formatVersion !== 1) throw new WireError("暂不支持回放格式 {0}", [String(manifest.formatVersion)]);
     const wanted: [string, number][] = [
       [manifest.replayModelPath, LIMITS.model],
       [manifest.metadataPath, LIMITS.small],
@@ -47,7 +47,7 @@ export function readArchive(bytes: Uint8Array): SceneFile {
     );
   } catch (error) {
     if (error instanceof WireError) throw error;
-    if (error instanceof SyntaxError) throw new WireError(`回放内容无法解析：${error.message}`);
+    if (error instanceof SyntaxError) throw new WireError("回放内容无法解析：{0}", [error.message]);
     throw new WireError("无法打开回放 ZIP，文件可能不完整");
   }
 }

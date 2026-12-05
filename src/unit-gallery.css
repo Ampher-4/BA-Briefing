@@ -3,7 +3,7 @@
 
 .ug {
   position: fixed;
-  inset: 52px 0 0;
+  inset: var(--bar-height) 0 0;
   z-index: 6;
   display: flex;
   flex-direction: column;

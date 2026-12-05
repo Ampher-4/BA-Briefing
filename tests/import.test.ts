@@ -87,8 +87,8 @@ describe("readArchive", () => {
       { id: 81, x: 480, z: -811, born: 82.5, end: null, active: [], weightKg: [[75.5, 90]] },
     ]);
     expect([62, 62.5, 64.499, 64.5, 70.5, 74, 65].map(t => supplyLabelAt(supplies[0], t)))
-      .toEqual([null, "Supply 500 kg", "Supply 500 kg", "Supply 482 kg", "Supply 580 kg", null, "Supply 461 kg"]);
-    expect(supplyLabelAt({ ...supplies[0], weightKg: undefined }, 65)).toBe("Supply — kg");
+      .toEqual([null, "补给 500 kg", "补给 500 kg", "补给 482 kg", "补给 580 kg", null, "补给 461 kg"]);
+    expect(supplyLabelAt({ ...supplies[0], weightKg: undefined }, 65)).toBe("补给 — kg");
   });
 
   test("only confirmed explosive supply removals produce a blast", () => {

@@ -1,3 +1,5 @@
+import { label, onLocaleChange, t } from "./i18n";
+import { bindAttribute, bindText } from "./i18n/dom";
 import { teamPalette } from "./replay/player-palette";
 import { projectileModelKinds, unitModel } from "./replay/models";
 import type { ReplayTheme, ReplayViewer } from "./replay";
@@ -11,8 +13,9 @@ export function mountLegendEditor(viewer: ReplayViewer, initial: ReplayTheme, on
   const trigger = document.createElement("button");
   trigger.type = "button";
   trigger.className = "legend-trigger";
-  trigger.title = "编辑回放配色";
-  trigger.setAttribute("aria-label", trigger.title);
+  bindAttribute(trigger, "title", () => t("编辑回放配色"));
+  bindAttribute(trigger, "aria-label", () => t("编辑回放配色"));
+  bindAttribute(legend, "data-edit", () => t("编辑"));
   trigger.setAttribute("aria-haspopup", "dialog");
   legend.replaceWith(trigger);
   trigger.append(legend);
@@ -27,17 +30,17 @@ export function mountLegendEditor(viewer: ReplayViewer, initial: ReplayTheme, on
   const header = document.createElement("header");
   const title = document.createElement("strong");
   title.id = "legend-heading";
-  title.textContent = "回放配色";
+  bindText(title, () => t("回放配色"));
   const close = document.createElement("button");
   close.type = "button";
   close.textContent = "×";
-  close.setAttribute("aria-label", "关闭配色");
+  bindAttribute(close, "aria-label", () => t("关闭配色"));
   close.onclick = () => { panel.hidePopover(); trigger.focus(); };
   header.append(title, close);
   const groups = document.createElement("div");
   const reset = document.createElement("button");
   reset.type = "button";
-  reset.textContent = "恢复默认配色";
+  bindText(reset, () => t("恢复默认配色"));
   panel.append(header, groups, reset);
   viewer.root.append(panel);
 
@@ -105,8 +108,8 @@ export function mountLegendEditor(viewer: ReplayViewer, initial: ReplayTheme, on
       group(ownerNames[team], [...styles].filter(([, s]) => s.label === ownerNames[team])
         .map(([id, s]) => ({ id: "player." + id, label: viewer.playerName(id), color: s.color })));
     }
-    group("射弹", projectileModelKinds.map(k => ({ id: "shot." + k, label: unitModel(k).spec.label, color: base.projectile[k] })));
-    group("目标区", owners.map(k => ({ id: "zone." + k, label: ownerNames[k], color: k === "neutral" ? base.objective.neutral : defaults.teams[k] })));
+    group(t("射弹"), projectileModelKinds.map(k => ({ id: "shot." + k, label: label(unitModel(k).spec.label), color: base.projectile[k] })));
+    group(t("目标区"), owners.map(k => ({ id: "zone." + k, label: label(ownerNames[k]), color: k === "neutral" ? base.objective.neutral : defaults.teams[k] })));
     reset.disabled = !edits.size;
   }
 
@@ -121,6 +124,7 @@ export function mountLegendEditor(viewer: ReplayViewer, initial: ReplayTheme, on
   });
   window.addEventListener("resize", position);
   window.addEventListener("scroll", position, true);
+  onLocaleChange(() => { if (panel.matches(":popover-open")) { render(); position(); } });
   reset.onclick = () => { edits.clear(); save(); apply(); render(); };
   return function useColors(theme: ReplayTheme) {
     base = theme;

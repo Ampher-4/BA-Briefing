@@ -1,7 +1,9 @@
 // 回放数据流的线格式：类 protobuf 的字段（变长整数、长度前缀的字节串、定长 32 / 64 位），
 // 外加游戏自己的带长度数据包和位置更新包。与 BAX 的 crates/bax-engine/src/replay_scene.rs 是同一套解码。
 
-export class WireError extends Error {}
+import { MessageError } from "../i18n";
+
+export class WireError extends MessageError {}
 
 /** 一条消息的字段；同一编号出现多次时取最后一个。 */
 export class Fields {
@@ -28,13 +30,13 @@ export class Fields {
 
   needInt(n: number) {
     const v = this.int(n);
-    if (v === null) throw new WireError(`回放记录缺少字段 ${n}`);
+    if (v === null) throw new WireError("回放记录缺少字段 {0}", [n]);
     return v;
   }
 
   needBytes(n: number) {
     const v = this.bytes(n);
-    if (v === null) throw new WireError(`回放记录缺少字段 ${n}`);
+    if (v === null) throw new WireError("回放记录缺少字段 {0}", [n]);
     return v;
   }
 
@@ -108,7 +110,7 @@ export class Reader {
       else if (wire === 2) value = this.blob();
       else if (wire === 1) value = this.take(8);
       else if (wire === 5) value = this.take(4);
-      else throw new WireError(`回放里有不支持的字段类型 ${wire}`);
+      else throw new WireError("回放里有不支持的字段类型 {0}", [wire]);
       out.push([n, value]);
     }
     return new Fields(out);

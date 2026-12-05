@@ -139,7 +139,7 @@ export function buildScene(model: ReplayModel, metadata: ReplayMetadata, roster:
         const info = instance.InfoIndex == null ? undefined : infos[instance.InfoIndex];
         if (!info || info.UnitId === undefined) throw new WireError("回放里的单位缺少型号");
         const unit = info.UnitId;
-        if (unit !== descriptor.int(1) || player !== instance.ClientId) throw new WireError(`回放里的单位 ${net} 与对局模型不符`);
+        if (unit !== descriptor.int(1) || player !== instance.ClientId) throw new WireError("回放里的单位 {0} 与对局模型不符", [net]);
         entity.unit = unit;
         entity.options = info.Options ?? [];
         entity.status = initialStatus(descriptor, unit, entity.options, ms);
