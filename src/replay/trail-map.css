@@ -32,3 +32,6 @@
   position: absolute; top: 18px; right: 18px; z-index: 1; height: 34px; padding-inline: 9px;
   background: #131b24; color: var(--rv-fg); border: 1px solid #46525e; border-radius: 4px;
 }
+@media (any-pointer: coarse) {
+  .rv-trail-settings-toggle, .rv-trail-settings :is(button, select) { min-height: 44px; min-width: 44px; }
+}

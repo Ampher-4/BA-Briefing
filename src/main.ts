@@ -179,7 +179,6 @@ async function open(source: File | SceneFile) {
         viewer.stage.invalidate();
       } else {
         viewer.seek(30 * 60 + 30);
-        viewer.frameObjectives();
       }
     }
     showMatch(scene, label, ms);

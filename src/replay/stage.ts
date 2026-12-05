@@ -6,22 +6,14 @@ import { Box3, Color, OrthographicCamera, PerspectiveCamera, Plane, Raycaster, S
 import type { Bounds } from "./terrain";
 import type { ReplayTheme } from "./theme";
 import type { VideoSize } from "./video-export";
+import { attachStageControls, type StageControls } from "./stage-controls";
 import { TiltShift } from "./tilt-shift";
 
 export type Projection = "orthographic" | "perspective";
-
-export interface StageControls {
-  /** 触屏或工具选择了平移模式时接管主键拖动。 */
-  panOnDrag?(): boolean;
-  onHover?(x: number, y: number): void;
-  onLeave?(): void;
-  onClick?(x: number, y: number): void;
-  /** 返回 true 表示查看器已接管这次缩放。 */
-  onZoom?(factor: number, x: number, y: number): boolean;
-  onPanStart?(): void;
-}
+export type { StageControls } from "./stage-controls";
 
 const DISTANCE = 20000;
+export const INITIAL_YAW = -0.36;
 
 export class ReplayStage {
   readonly renderer: WebGLRenderer;
@@ -35,7 +27,7 @@ export class ReplayStage {
   /** Orbit distance for this framing, also used as the listener distance in orthographic view. */
   get viewDistance() { return this.span / (2 * Math.tan(this.perspective.fov * Math.PI / 360)); }
   readonly focus = new Vector3();
-  yaw = -0.36;
+  yaw = INITIAL_YAW;
   tilt = 0.82;
   /** 画面高度对应的世界长度。 */
   span = 1400;
@@ -48,6 +40,9 @@ export class ReplayStage {
   private pending = 0;
   private animating = false;
   private observer: ResizeObserver;
+  private readonly groundRay = new Raycaster();
+  private readonly groundPointer = new Vector2();
+  private readonly groundPlane = new Plane(new Vector3(0, 1, 0));
   private captureSize: VideoSize | null = null;
   private readonly displayPixelRatio = Math.min(window.devicePixelRatio, 2);
   readonly pixelRatio = { value: this.displayPixelRatio };
@@ -205,15 +200,23 @@ export class ReplayStage {
       const half = Math.max(Math.abs(p.x) / ratio, Math.abs(p.y)) * margin + slope * p.z;
       this.span = Math.max(this.span, 2 * half);
     }
+    this.maxSpan = Math.max(this.maxSpan, this.span);
     this.invalidate();
   }
 
   /** 屏幕点落在 y = focus.y 平面上的世界坐标。 */
   groundAt(x: number, y: number, out = new Vector3()) {
     this.updateCamera();
-    const ray = new Raycaster();
-    ray.setFromCamera(new Vector2(x / this.width * 2 - 1, 1 - y / this.height * 2), this.camera);
-    return ray.ray.intersectPlane(new Plane(new Vector3(0, 1, 0), -this.focus.y), out);
+    let screenY = 1 - y / this.height * 2;
+    if (this.projection === "perspective") {
+      // Near the horizon the ground intersection goes to infinity. Use the
+      // nearest navigable row for drags that start or end in that strip.
+      const top = Math.tan(this.tilt - 0.12) / Math.tan(this.perspective.fov * Math.PI / 360);
+      screenY = Math.min(screenY, top);
+    }
+    this.groundRay.setFromCamera(this.groundPointer.set(x / this.width * 2 - 1, screenY), this.camera);
+    this.groundPlane.constant = -this.focus.y;
+    return this.groundRay.ray.intersectPlane(this.groundPlane, out);
   }
 
   /** 世界坐标投影到画布像素；在画面外时返回 null。 */
@@ -233,57 +236,8 @@ export class ReplayStage {
     this.invalidate();
   }
 
-  /** 左键拖动旋转，中键、右键或 Shift 拖动平移，滚轮以指针为中心缩放。 */
   attachControls(handlers: StageControls = {}) {
-    const el = this.renderer.domElement;
-    let drag: { x: number; y: number; px: number; py: number; moved: boolean; pan: boolean; anchor: Vector3 | null } | null = null;
-    const local = (e: PointerEvent | WheelEvent) => {
-      const r = el.getBoundingClientRect();
-      return { x: e.clientX - r.left, y: e.clientY - r.top };
-    };
-    el.addEventListener("contextmenu", e => e.preventDefault());
-    // 中键按下时浏览器会进入自动滚动，松开时还会派发 auxclick：两者都拦下，中键只用来平移
-    el.addEventListener("mousedown", e => { if (e.button === 1) e.preventDefault(); });
-    el.addEventListener("auxclick", e => e.preventDefault());
-    el.addEventListener("pointerdown", e => {
-      const p = local(e);
-      const pan = e.button === 1 || e.button === 2 || e.shiftKey || !!handlers.panOnDrag?.();
-      drag = { x: p.x, y: p.y, px: p.x, py: p.y, moved: false, pan, anchor: pan ? this.groundAt(p.x, p.y) : null };
-      el.setPointerCapture(e.pointerId);
-      handlers.onLeave?.();
-    });
-    el.addEventListener("pointermove", e => {
-      const p = local(e);
-      if (!drag) { if (e.pointerType !== "touch") handlers.onHover?.(p.x, p.y); return; }
-      if (!drag.moved && Math.hypot(p.x - drag.x, p.y - drag.y) > 4) {
-        drag.moved = true;
-        if (drag.pan) handlers.onPanStart?.();
-      }
-      if (!drag.moved) return;
-      if (drag.pan && drag.anchor) {
-        const now = this.groundAt(p.x, p.y);
-        if (now) this.focus.add(drag.anchor.clone().sub(now));
-      } else if (!drag.pan) {
-        this.yaw -= (p.x - drag.px) * 0.006;
-        this.tilt = Math.min(Math.PI / 2 - 0.001, Math.max(0.35, this.tilt + (p.y - drag.py) * 0.004));
-      }
-      drag.px = p.x; drag.py = p.y;
-      this.invalidate();
-    });
-    el.addEventListener("pointerup", e => {
-      const p = local(e);
-      if (drag && !drag.moved && e.button === 0) handlers.onClick?.(p.x, p.y);
-      drag = null;
-    });
-    el.addEventListener("pointercancel", () => { drag = null; });
-    el.addEventListener("pointerleave", () => handlers.onLeave?.());
-    el.addEventListener("wheel", e => {
-      e.preventDefault();
-      if (e.deltaY === 0) return;
-      const p = local(e);
-      const factor = Math.exp(Math.min(160, Math.max(-160, e.deltaY)) * 0.0018);
-      if (!handlers.onZoom?.(factor, p.x, p.y)) this.zoomAt(factor, p.x, p.y);
-    }, { passive: false });
+    attachStageControls(this, handlers);
   }
 
   get info() {

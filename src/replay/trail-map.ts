@@ -38,9 +38,12 @@ export function mountTrailMap(viewer: ReplayViewer, theme: ReplayTheme, containe
   }
   const abort = new AbortController();
   const listen = (el: EventTarget, event: string, fn: EventListener) => el.addEventListener(event, fn, { signal: abort.signal });
-  settings.hidden = false;
-  settingsToggle.textContent = "收起设置";
-  settingsToggle.setAttribute("aria-expanded", "true");
+  function showSettings(show: boolean) {
+    settings.hidden = !show;
+    settingsToggle.textContent = show ? "收起设置" : "展开设置";
+    settingsToggle.setAttribute("aria-expanded", String(show));
+  }
+  showSettings(!window.matchMedia("(pointer: coarse)").matches || container.clientWidth > 900);
   status.textContent = "正在生成轨迹…";
   save.disabled = true;
   let cleanup = () => {};
@@ -55,7 +58,7 @@ export function mountTrailMap(viewer: ReplayViewer, theme: ReplayTheme, containe
   try {
     const stage = new ReplayStage(host, theme);
     cleanup = () => stage.dispose();
-    stage.attachControls({ panOnDrag: () => drag.value === "pan" });
+    stage.attachControls({ panOnDrag: type => drag.value === "pan" || (drag.value === "auto" && type === "touch") });
     const layers = buildTrails(stage, scene, surface);
     stage.onFrame = layers.composite.render;
     cleanup = () => { layers.dispose(); stage.dispose(); };
@@ -161,11 +164,7 @@ export function mountTrailMap(viewer: ReplayViewer, theme: ReplayTheme, containe
     });
     listen(get("plus"), "click", () => stage.zoomAt(0.78));
     listen(get("minus"), "click", () => stage.zoomAt(1 / 0.78));
-    listen(settingsToggle, "click", () => {
-      settings.hidden = !settings.hidden;
-      settingsToggle.textContent = settings.hidden ? "展开设置" : "收起设置";
-      settingsToggle.setAttribute("aria-expanded", String(!settings.hidden));
-    });
+    listen(settingsToggle, "click", () => showSettings(settings.hidden));
     listen(save, "click", () => {
       const view = { width: stage.width, height: stage.height };
       const ratio = 1920 / Math.max(view.width, view.height);

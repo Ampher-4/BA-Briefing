@@ -22,7 +22,7 @@
   font-size: 13px;
 }
 .rv *, .rv *::before, .rv *::after { box-sizing: border-box; }
-.rv button { font: inherit; color: inherit; cursor: pointer; }
+.rv button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
 .rv button:disabled { cursor: default; opacity: 0.45; }
 .rv button:focus-visible, .rv input:focus-visible { outline: 2px solid var(--rv-accent); outline-offset: 2px; }
 .rv p { margin: 0; }
@@ -51,6 +51,28 @@
 .rv-title p { font-size: 11px; letter-spacing: 2px; color: var(--rv-soft); }
 .rv-title .rv-map { font-size: 40px; font-weight: 600; letter-spacing: -1.5px; line-height: 1.15; margin: 2px 0 4px; }
 .rv-title span { font-size: 12px; color: var(--rv-soft); letter-spacing: 0.5px; }
+
+.rv-camera-tools {
+  position: absolute;
+  z-index: 1;
+  top: 18px;
+  right: 18px;
+  display: grid;
+  overflow: hidden;
+  background: rgb(13 19 27 / 0.9);
+  border: 1px solid rgb(255 255 255 / 0.18);
+  border-radius: 4px;
+}
+.rv-scene:has(.rv-menu) .rv-camera-tools { top: 60px; }
+.rv-camera-tools button { min-height: 32px; padding: 0 10px; border: 0; background: transparent; font-size: 12px; }
+.rv-camera-tools button:focus-visible { outline-offset: -3px; }
+.rv-camera-tools button[aria-pressed="true"] { background: var(--rv-accent); color: var(--rv-bg); }
+.rv-camera-tools .rv-touch-rotate { display: none; border-bottom: 1px solid rgb(255 255 255 / 0.18); }
+@media (any-pointer: coarse) {
+  .rv-camera-tools button, .rv .rv-fullscreen, .rv .rv-follow button { min-height: 44px; min-width: 44px; }
+  .rv-camera-tools .rv-touch-rotate { display: block; }
+}
+.rv:not(.rv-loaded) .rv-camera-tools, .rv-ui-hidden .rv-camera-tools, .rv-trail-mode .rv-camera-tools { display: none; }
 
 .rv-menu {
   position: absolute;
@@ -260,6 +282,8 @@
   .rv-title { left: 16px; top: 14px; }
   .rv-title .rv-map { font-size: 26px; letter-spacing: -0.8px; }
   .rv-menu { top: 12px; right: 12px; }
+  .rv-camera-tools { top: 12px; right: 12px; }
+  .rv-title { right: 90px; }
   .rv-footer { left: 12px; right: 12px; bottom: 12px; }
   .rv-legend .rv-shot, .rv-legend .rv-zone { display: none; }
   .rv-transport { gap: 8px; padding: 8px 12px; }
@@ -270,4 +294,10 @@
   .rv-volume { margin-left: auto; }
   .rv-timeline { order: 1; flex-basis: 100%; margin-left: 0; }
   .rv-export-open, .rv-speed { padding-inline: 5px; }
+}
+
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  .rv-title { top: 12px; left: 16px; }
+  .rv-title .rv-map { font-size: 24px; letter-spacing: -0.7px; }
+  .rv-legend .rv-shot, .rv-legend .rv-zone { display: none; }
 }

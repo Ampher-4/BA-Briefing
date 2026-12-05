@@ -4,7 +4,7 @@
 
 | 目录 | 来源 | 怎么改 |
 |---|---|---|
-| `src/replay/` | BAX 的 `src/replay/` | 在 BAX 里改，在 BAX 的应用和预览页里验过，再运行 `npm run sync` 带过来。只有 `unit-class.ts` 是本仓库自己的 |
+| `src/replay/` | BAX 的 `src/replay/`，网页触控由本仓库维护 | 共享功能在 BAX 验证后用 `npm run sync` 同步。脚本保留网页的 `stage-controls.ts`、`unit-class.ts`，按上次同步的 BAX 提交合并两端都有改动的相机和轨迹图文件 |
 | `public/maps/` | BAX 的 `public/replay-maps/`（`tools/replay-maps/pack_maps.py` 生成） | 同上 |
 | `src/import/tables.json`、`variants.json` | BAX 的 `replay-tables.json`、`unit-variants.json`（由 BA-Units 生成） | 同上；`variants.json` 由同步脚本精简 |
 | `src/import/*.ts` | 本仓库；与 BAX 的 `crates/bax-engine/src/replay_scene.rs` 是同一套规则 | 两边一起改，测试期望值保持一致 |
