@@ -39,6 +39,7 @@ if (production) {
 }
 
 const previewParams = new URLSearchParams(location.search);
+const radarPreview = previewParams.has("radar-preview");
 const labelPreview = previewParams.has("unit-labels");
 const soundPreview = previewParams.has("audio-preview")
   ? import("./audio-preview").then(module => module.mountAudioPreview(viewer))
@@ -235,13 +236,14 @@ async function open(source: File | SceneFile) {
           viewer.stage.span = 450;
           viewer.stage.invalidate();
         }
-      } else if (labelPreview) {
-        // Central Village 的铠甲在此时有三项实录损伤。
-        const unit = viewer.scene?.byId.get(187571);
-        viewer.seek(1397);
+      } else if (labelPreview || radarPreview) {
+        // Antey 在 09:55 关闭雷达，10:01 再次开启。铠甲在 23:17 有三项实录损伤。
+        const unit = viewer.scene?.byId.get(radarPreview ? 187215 : 187571);
+        viewer.seek(radarPreview ? 592 : 1397);
+        if (radarPreview) viewer.setSpeed(1);
         viewer.setLayer("unitLabels", true);
         if (unit && sampleTrack(unit.track, viewer.time, viewer.stage.focus)) {
-          viewer.stage.span = 850;
+          viewer.stage.span = radarPreview ? 385 : 850;
           viewer.select(unit.id);
         }
       } else if (previewParams.has("terrain-preview") && scene.buildingDestructions?.length) {
@@ -347,7 +349,7 @@ function sync() {
   owner.style.color = card.owner?.color ?? "";
   $("unit-kind").textContent = card.kind;
   $("unit-id").textContent = `#${card.id}`;
-  $("unit-life").textContent = card.status;
+  $("unit-life").textContent = [card.status, card.radar].filter(Boolean).join(" · ");
   const state = card.readings;
   $("unit-hp").textContent = state?.health == null ? "—" : `${Number(state.health.toFixed(1))} / ${state.maxHealth ?? "?"}`;
   $("unit-stress").textContent = state?.stressLevel == null ? (state?.stressImmune ? "不受压制" : "—") : `${stressNames[state.stressLevel]} · ${Math.round(state.stressRatio! * 100)}%`;

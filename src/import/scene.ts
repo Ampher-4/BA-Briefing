@@ -60,6 +60,7 @@ interface Entity {
   cost?: number | null;
   status?: UnitStatusTrack;
   options?: number[];
+  radar?: [number, number][];
   missile?: { ammo: number | null; source: number | null; target: number | null };
   stock?: SupplyStock;
   awaitingLanding?: boolean;
@@ -69,6 +70,36 @@ interface Entity {
 const roundTo = (v: number, scale: number) => (Math.sign(v) * Math.round(Math.abs(v) * scale)) / scale;
 const r2 = (v: number) => roundTo(v, 100);
 const r1 = (v: number) => roundTo(v, 10);
+
+/** D1 同步批次里的单位命令。未知属性按长度跳过，损坏的批次不影响后续消息。 */
+function readRadarFrame(payload: Uint8Array, ms: number, entities: Map<number, Entity>) {
+  try {
+    const packet = sizedPacket(payload, 2);
+    const count = packet.varint();
+    for (let i = 0; i < count; i++) {
+      const id = packet.signed(), props = packet.varint();
+      for (let j = 0; j < props; j++) {
+        const prop = packet.byte();
+        if (prop === 0xff) packet.take(2);
+        const blob = packet.blob();
+        if (prop !== 0x0a || blob.length < 2) continue;
+        const entity = entities.get(id);
+        if (entity?.unit === undefined) continue;
+        let command: Fields;
+        try { command = Fields.parse(blob); }
+        catch (error) { if (error instanceof WireError) continue; throw error; }
+        const flags = command.bytes(2)?.[0];
+        if (command.int(1) !== 22 || flags === undefined) continue;
+        const active = flags & 1;
+        const radar = entity.radar ??= [];
+        if (radar.at(-1)?.[0] === ms) radar.pop();
+        if (radar.at(-1)?.[1] !== active) radar.push([ms, active]);
+      }
+    }
+  } catch (error) {
+    if (!(error instanceof WireError)) throw error;
+  }
+}
 
 export function buildScene(model: ReplayModel, metadata: ReplayMetadata, roster: ReplayRoster, stream: Uint8Array): SceneFile {
   const details = model.Details;
@@ -130,6 +161,8 @@ export function buildScene(model: ReplayModel, metadata: ReplayMetadata, roster:
       }
       // 同一编号再次出生时替换原记录，但保持原来的先后顺序（Map 的 set 不改变已有键的位置）
       entities.set(net, entity);
+    } else if (a === 0xd1 && b === 0x00) {
+      readRadarFrame(payload, ms, entities);
     } else if (a === 0xdd && b === 0x00) {
       readStatusFrame(payload, ms, id => entities.get(id));
     } else if (a === 2 && b === 5) {
@@ -238,6 +271,7 @@ export function buildScene(model: ReplayModel, metadata: ReplayMetadata, roster:
         type: row?.type ?? null, role: row?.role ?? null,
         born, end, death: deathOf.get(e.id) ?? null, track: [], carried: [],
         ...(status && { status }),
+        ...(e.radar?.length ? { radar: e.radar.flatMap(([ms, active]) => [roundTo(seconds(ms), 1000), active]) } : {}),
         ...(e.options?.length ? { options: e.options } : {}),
         samples, slots: row?.slots ?? 0,
       });
@@ -325,6 +359,7 @@ export function buildScene(model: ReplayModel, metadata: ReplayMetadata, roster:
     deaths: deaths.map(([t, k, v]) => [r2(t), k, v]),
     control,
     zoneCount: stats.TotalObjectiveZonesCount ?? null,
+    ...(units.some(u => u.radar?.length) ? { hasRadarTelemetry: true } : {}),
   };
 }
 

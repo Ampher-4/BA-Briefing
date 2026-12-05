@@ -10,23 +10,25 @@ import { DataTexture, Mesh, RGBAFormat, SRGBColorSpace, Vector3, type Material }
 
 import { EffectLayer } from "./effects";
 import { findMap, loadMapIndex, loadReplayMap, matchZones, type MapEntry, type ReplayMap } from "./maps";
-import { projectileModelKinds, unitModel } from "./models";
+import { modelSpecs, projectileModelKinds, unitModel } from "./models";
 import { ObjectiveLayer } from "./objectives";
 import { clock, MatchPlayback, type MatchOptions } from "./playback";
 import { ProjectileLayer } from "./projectiles";
-import { prepareScene, sampleTrack, supplyLabelAt, type ReplayScene, type SceneFile } from "./scene";
+import { prepareScene, radarLabelAt, sampleTrack, supplyLabelAt, type ReplayScene, type SceneFile } from "./scene";
 import { INITIAL_YAW, ReplayStage, type Projection } from "./stage";
 import { heightfieldTerrain, type ReplayTerrain } from "./terrain";
 import { assignPlayerStyles, briefingTheme, playerLabels, type PlayerStyle, type ReplayTheme } from "./theme";
 import { TrailLayer } from "./trails";
+import { roleKindOf } from "./unit-kinds";
 import { UnitLayer } from "./unit-layer";
 import { UnitLabels } from "./unit-labels";
 import { SupplyLayer } from "./supplies";
 import { statusAt } from "./unit-status";
 import { openVideoExport, type VideoSize } from "./video-export";
 import { addDeathBars } from "./death-timeline";
+import { defaultHudStyle } from "./hud-style";
 import { KillFeed } from "./kill-feed";
-import type { VideoCapture } from "./video-preview";
+import { setPlayIcon, type VideoCapture } from "./video-preview";
 
 export interface ViewerOptions {
   /** 地图资源目录（pack_maps.py 的输出），末尾斜杠可有可无。 */
@@ -62,6 +64,7 @@ export interface UnitCard {
   playerName: string;
   owner: PlayerStyle | undefined;
   status: string;
+  radar: string | null;
   readings: ReturnType<typeof statusAt> | undefined;
 }
 
@@ -135,6 +138,7 @@ export class ReplayViewer {
   private speed = 4;
   private lastTick = 0;
   private feed = new KillFeed();
+  private hud = { ...defaultHudStyle };
   private reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   private trailBack = html("button", "rv-trail-back", "返回回放");
   private trailOpener: HTMLElement | null = null;
@@ -150,7 +154,7 @@ export class ReplayViewer {
   private layerInputs = new Map<keyof ViewerLayers, HTMLInputElement>();
   private el: {
     scene: HTMLDivElement; labels: HTMLDivElement; hover: HTMLDivElement; kicker: HTMLParagraphElement; title: HTMLDivElement;
-    note: HTMLSpanElement; legend: HTMLDivElement; caption: HTMLCanvasElement;
+    note: HTMLSpanElement; radar: HTMLDivElement; legend: HTMLDivElement; caption: HTMLCanvasElement;
     status: HTMLParagraphElement; empty: HTMLDivElement; play: HTMLButtonElement; clock: HTMLTimeElement; end: HTMLSpanElement;
     exportButton: HTMLButtonElement; speed: HTMLButtonElement; pins: HTMLDivElement; seek: HTMLInputElement;
     follow: HTMLDivElement; followName: HTMLElement;
@@ -190,7 +194,9 @@ export class ReplayViewer {
     title.setAttribute("role", "heading");
     title.setAttribute("aria-level", "3");
     const note = html("span");
-    titleBox.append(kicker, title, note);
+    const radar = html("div", "rv-unit-radar");
+    radar.hidden = true;
+    titleBox.append(kicker, title, note, radar);
     const legend = html("div", "rv-legend");
     const follow = html("div", "rv-follow");
     follow.hidden = true;
@@ -217,8 +223,9 @@ export class ReplayViewer {
     scene.append(stageHost, labels, titleBox, cameraTools, footer, empty);
 
     const transport = html("div", "rv-transport");
-    const play = html("button", "rv-play", "▶");
+    const play = html("button", "rv-play");
     play.type = "button";
+    setPlayIcon(play, false);
     play.setAttribute("aria-label", "播放");
     const time = html("time", "rv-clock", "00:00");
     const end = html("span", "rv-end", "/ 00:00");
@@ -244,7 +251,7 @@ export class ReplayViewer {
     this.root.append(scene, transport);
     host.append(this.root);
 
-    this.el = { scene, labels, hover, kicker, title, note, legend, caption, status, empty, play, exportButton, clock: time, end, speed, pins, seek, follow, followName };
+    this.el = { scene, labels, hover, kicker, title, note, radar, legend, caption, status, empty, play, exportButton, clock: time, end, speed, pins, seek, follow, followName };
 
     const timelineResize = new ResizeObserver(() => this.buildPins());
     timelineResize.observe(pins);
@@ -620,6 +627,7 @@ export class ReplayViewer {
     const players = this.match?.scene.players ?? [];
     this.styles = palette?.stylesFor(players) ?? assignPlayerStyles(theme, players, this.observerId, this.labels);
     this.match?.setStyles(this.styles, theme, this.observerId, !!palette);
+    this.hud.ground = theme.background;
     this.stage.setTheme(theme);
     this.units.setTheme(theme);
     this.projectiles.setTheme(theme);
@@ -1053,7 +1061,7 @@ export class ReplayViewer {
         if (captions && this.match) {
           const feed = this.feed.layout(this.match.scene, time, w, h);
           if (feed.rows.length) {
-            this.feed.render(captionsCanvas, feed, time, scale, this.styles, this.theme, this.reducedMotion.matches);
+            this.feed.render(captionsCanvas, feed, time, scale, this.styles, this.theme, this.hud, this.reducedMotion.matches);
             ctx.shadowColor = "transparent";
             ctx.globalAlpha *= this.feed.opacityPercent / 100;
             ctx.drawImage(captionsCanvas, w - 18 - feed.width, h - 16 - feed.height, feed.width, feed.height);
@@ -1072,12 +1080,19 @@ export class ReplayViewer {
 
   private lastUnitChange = 0;
   private updateTransport() {
-    const { play, clock: time, seek, speed } = this.el;
+    const { play, clock: time, seek, speed, radar } = this.el;
+    const unit = this.selected === null ? undefined : this.match?.scene.byId.get(this.selected);
+    const state = unit && radarLabelAt(unit, this.t);
+    const readout = state && unit ? `${unit.name} · ${state}` : "";
+    if (radar.textContent !== readout) {
+      radar.textContent = readout;
+      radar.hidden = !readout;
+    }
     time.textContent = clock(this.t);
     if (document.activeElement !== seek) seek.value = String(this.t);
     const duration = this.match?.scene.duration ?? 0;
     seek.style.setProperty("--pct", `${duration ? this.t / duration * 100 : 0}%`);
-    play.textContent = this.playing ? "Ⅱ" : "▶";
+    setPlayIcon(play, this.playing);
     play.setAttribute("aria-label", this.playing ? "暂停" : "播放");
     play.disabled = !this.match;
     seek.disabled = !this.match;
@@ -1149,7 +1164,7 @@ export class ReplayViewer {
     const card = this.unitCard(id);
     if (card) {
       if (id === this.selected) return;
-      hover.replaceChildren(Object.assign(html("b"), { textContent: card.name }), ` ${card.owner?.label ?? ""} · ${card.playerName} · ${card.status}`);
+      hover.replaceChildren(Object.assign(html("b"), { textContent: card.name }), ` ${card.owner?.label ?? ""} · ${card.playerName} · ${card.status}${card.radar ? ` · ${card.radar}` : ""}`);
       hover.style.setProperty("--rv-tag", card.owner?.color ?? this.theme.players.neutral);
     } else {
       if (this.badges.showsSupplyTitle(id)) return;
@@ -1175,7 +1190,7 @@ export class ReplayViewer {
     canvas.style.width = width + "px";
     canvas.style.height = height + "px";
     canvas.style.opacity = String(this.feed.opacityPercent / 100);
-    this.feed.render(canvas, layout, this.t, this.stage.pixelRatio.value, this.styles, this.theme, this.reducedMotion.matches);
+    this.feed.render(canvas, layout, this.t, this.stage.pixelRatio.value, this.styles, this.theme, this.hud, this.reducedMotion.matches);
     const description = rows.map(({ at, killer, victim }) =>
       `${clock(at)} ${killer?.name ?? "未知单位"}（${killer?.cost ?? "—"} Pts）击毁 ${victim.name}（${victim.cost ?? "—"} Pts）`).join("；");
     if (canvas.getAttribute("aria-label") !== description) canvas.setAttribute("aria-label", description);
@@ -1210,11 +1225,12 @@ export class ReplayViewer {
     return {
       id: u.id,
       name: u.name,
-      kind: unitModel(u.model).spec.label,
+      kind: modelSpecs[roleKindOf(u.kind, u.type, u.role)].label,
       player: u.player,
       playerName: this.playerName(u.player),
       owner: this.styles.get(u.player),
       status: match.status(u.id, this.t),
+      radar: radarLabelAt(u, this.t),
       readings: u.status && this.t >= u.born && this.t < (u.death ?? Infinity) && this.t < (u.end ?? Infinity)
         ? statusAt(u.status, u.foot, this.t) : undefined,
     };

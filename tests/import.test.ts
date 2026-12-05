@@ -7,9 +7,9 @@ import { describe, expect, test } from "vitest";
 import { readArchive } from "../src/import/archive";
 import { unitClass } from "../src/import/scene";
 import { Reader, sizedPacket } from "../src/import/wire";
-import { archive, MATCH } from "./fixture";
+import { archive, MATCH, radarStream } from "./fixture";
 import { statusAt } from "../src/replay/unit-status";
-import { supplyLabelAt } from "../src/replay/scene";
+import { radarStatusAt, supplyLabelAt } from "../src/replay/scene";
 
 const scene = () => readArchive(archive());
 
@@ -26,6 +26,19 @@ describe("readArchive", () => {
     expect([s.units[0].id, s.units[0].born]).toEqual([20, 10.5]);
     expect(s.buildingDestructions).toEqual([[57.5, -620688562]]);
     expect(s.deaths).toEqual([[65, 0, 21], [70, 30, 20]]);
+  });
+
+  test("radar commands keep the final state per timestamp and survive rewind", () => {
+    const files = unzipSync(archive());
+    files["stream.bin"] = radarStream();
+    const replay = readArchive(zipSync(files));
+    expect(replay.hasRadarTelemetry).toBe(true);
+    const recorded = replay.units.filter(u => u.radar);
+    expect(recorded.map(u => [u.id, u.radar])).toEqual([[30, [91.5, 1, 95.5, 0]]]);
+    const state = (time: number) => radarStatusAt(recorded[0], time);
+    expect([state(91.499), state(91.5), state(95.5), state(92)]).toEqual(["unknown", "on", "off", "on"]);
+    expect(scene().hasRadarTelemetry).toBeUndefined();
+    expect(radarStatusAt({ unit: 156 }, 500)).toBe("unknown");
   });
 
   test("units take names, classes and compacted tracks", () => {

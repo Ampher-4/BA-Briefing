@@ -15,6 +15,14 @@ export type { StageControls } from "./stage-controls";
 const DISTANCE = 20000;
 export const INITIAL_YAW = -0.36;
 
+/** 透视镜头按视距动态收敛近远裁剪面，提高深度缓冲精度并避免道路与地表 Z-fighting。 */
+export function perspectiveClipPlanes(distance: number) {
+  return {
+    near: Math.max(2, Math.min(distance * 0.01, 80)),
+    far: Math.max(DISTANCE * 3, distance * 6 + 40000),
+  };
+}
+
 export class ReplayStage {
   readonly renderer: WebGLRenderer;
   readonly scene = new Scene();
@@ -96,6 +104,9 @@ export class ReplayStage {
     if (c instanceof PerspectiveCamera) {
       c.aspect = ratio;
       distance = this.viewDistance;
+      const clip = perspectiveClipPlanes(distance);
+      c.near = clip.near;
+      c.far = clip.far;
     } else {
       c.left = -this.span * ratio / 2; c.right = this.span * ratio / 2;
       c.top = this.span / 2; c.bottom = -this.span / 2;
@@ -219,9 +230,11 @@ export class ReplayStage {
     return this.groundRay.ray.intersectPlane(this.groundPlane, out);
   }
 
-  /** 世界坐标投影到画布像素；在画面外时返回 null。 */
+  /** 世界坐标投影到画布像素；在镜头背后或画面外时返回 null。 */
   toScreen(p: Vector3, out = { x: 0, y: 0 }) {
-    const v = p.clone().project(this.camera);
+    const v = p.clone().applyMatrix4(this.camera.matrixWorldInverse);
+    if (this.camera instanceof PerspectiveCamera && v.z >= -this.camera.near) return null;
+    v.applyMatrix4(this.camera.projectionMatrix);
     if (Math.abs(v.z) > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1) return null;
     out.x = (v.x + 1) * this.width / 2;
     out.y = (1 - v.y) * this.height / 2;

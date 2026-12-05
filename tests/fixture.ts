@@ -151,6 +151,27 @@ export function stream(supplyReason?: number[]) {
   return s.data;
 }
 
+/** D1 同步帧附加在虚构对局末尾，重复命令和坏包都夹在有效开关之间。 */
+export function radarStream() {
+  const command = (code: number, flags: number[]) => new Bytes().int(1, code).bytes(2, flags).data;
+  const frame = (id: number, commands: Uint8Array[]) => {
+    const batch = new Bytes().varint(1).varint(zigzag(id)).varint(commands.length + 1);
+    batch.raw([0xff, 1, 2, 1, 0]); // 带扩展属性编号，长度为 1
+    for (const cmd of commands) batch.raw([10]).varint(cmd.length).raw(cmd);
+    return sized([0xd1, 0], batch.data);
+  };
+  const data = new Bytes().raw(stream());
+  const record = (t: number, payload: Uint8Array) =>
+    data.bytes(1, new Bytes().int(2, ms(t)).bytes(3, payload).data);
+  record(91, frame(999, [command(22, [1])]));
+  record(91, frame(30, [command(21, [1]), command(22, []), Uint8Array.of(0xff, 0xff), command(22, [3])]));
+  record(92, frame(30, [command(22, [1])]));
+  record(93, frame(30, [command(22, [0]), command(22, [1])]));
+  record(94, Uint8Array.of(0xd1, 0, 20, 0, 1));
+  record(95, frame(30, [command(22, [2])]));
+  return data.data;
+}
+
 export function archive(id = MATCH, supplyReason?: number[], startTime = START) {
   const json = (v: unknown) => strToU8(JSON.stringify(v));
   const model = {
