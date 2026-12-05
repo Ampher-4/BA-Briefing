@@ -1,7 +1,7 @@
 // 导入回放：用虚构对局检查时钟对齐、轨迹压缩、导弹、开火、搭载、目标区易手，以及坏文件的报错。
 // 期望值与 BAX 的 Rust 实现（crates/bax-engine/src/replay_scene/tests.rs）相同。
 
-import { strToU8, zipSync } from "fflate";
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { describe, expect, test } from "vitest";
 
 import { readArchive } from "../src/import/archive";
@@ -41,6 +41,29 @@ describe("readArchive", () => {
     expect(bmp.track.slice(4, 8)).toEqual([15.5, 100, 10, -200]); // 场景 z 是 −Unity z
     expect([squad.kind, squad.foot, squad.type]).toEqual(["infantry", true, 2]);
     expect([tank.kind, tank.name, tank.track]).toEqual(["tank", "T-72B", [12.5, 2000, 30, -200]]);
+  });
+
+  test("custom rooms use the battle phase for stream events and align Unix deaths to it", () => {
+    const s = readArchive(archive(MATCH, undefined, 0));
+    expect(s.units[0].born).toBe(8.5);
+    expect(s.units[0].track[0]).toBe(8.5);
+    expect(s.shots[0][0]).toBe(51.5);
+    expect(s.control[0].t).toBe(58.5);
+    expect(s.deaths).toEqual([[63, 0, 21], [68, 30, 20]]);
+    expect(s.units[0].death).toBe(68);
+  });
+
+  test("the recording date anchors deaths when spawn statistics are missing", () => {
+    const files = unzipSync(archive());
+    const model = JSON.parse(strFromU8(files["model.json"]));
+    model.Date = "1970-01-01T00:16:38Z"; // Unix 998，录像在 3.5 秒处开战
+    model.Details.FightStatistic = {};
+    files["model.json"] = strToU8(JSON.stringify(model));
+    const s = readArchive(zipSync(files));
+    expect(s.units[0].born).toBe(8.5);
+    expect(s.deaths).toEqual([[64, 0, 21], [69, 30, 20]]);
+    files["stream.bin"] = new Uint8Array();
+    expect(() => readArchive(zipSync(files))).toThrow(/缺少开战时间/);
   });
 
   test("ground supply spans follow deployment, confirmed landings, consumption and removal", () => {

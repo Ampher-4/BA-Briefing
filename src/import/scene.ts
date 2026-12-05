@@ -1,7 +1,7 @@
 // 回放场景：把回放压缩包（格式 1）里的对局模型和数据流整理成回放查看器用的 SceneFile。
 // 与 BAX 的 Rust 实现（crates/bax-engine/src/replay_scene.rs）是同一套规则，两边改动时一起改；
 // 规则最早来自 BriefingAtlas-Replay 设计预览（见 NOTICE.md）。
-// 场景坐标为 (Unity X, Unity Y, −Unity Z)；时间为开战（FightStatistic.StartTime）后的秒数，按出生记录逐场对齐回放流的时钟。
+// 场景坐标为 (Unity X, Unity Y, −Unity Z)；时间为开战后的秒数，按出生记录逐场对齐回放流与战报的时钟。
 
 import type { SceneFile } from "../replay";
 import { unitClass } from "../replay/unit-class";
@@ -15,12 +15,13 @@ import { Fields, sizedPacket, transforms, vector, WireError } from "./wire";
 
 export interface ReplayModel {
   Id: number;
+  Date?: string | null;
   ClientVersion?: string;
   Duration?: number;
   WinnerTeam?: number | null;
   Details: {
     FightStatistic: {
-      StartTime: number;
+      StartTime?: number | null;
       TotalObjectiveZonesCount?: number | null;
       Data?: Record<string, { UnitData?: Record<string, { SpawnTime?: number | null; Cost?: number | string | null }> }>;
     };
@@ -72,12 +73,12 @@ const r1 = (v: number) => roundTo(v, 10);
 export function buildScene(model: ReplayModel, metadata: ReplayMetadata, roster: ReplayRoster, stream: Uint8Array): SceneFile {
   const details = model.Details;
   const stats = details.FightStatistic;
-  const start = stats.StartTime;
   const infos = details.UnitInfos ?? [];
   const instances = details.Units ?? {};
 
   const entities = new Map<number, Entity>();
-  const offsets: number[] = [];
+  let earliestEpochMs = Infinity, latestEpochMs = -Infinity;
+  let battlePhaseMs: number | null = null;
   const statusOf = (net: number) => entities.get(net)?.status;
   const shots: { ms: number; shooter: number; ammo: number; target: number | null; point: Xyz | null }[] = [];
   const destroyedBuildings = new Map<number, number>();
@@ -114,7 +115,11 @@ export function buildScene(model: ReplayModel, metadata: ReplayMetadata, roster:
         const record = stats.Data?.[String(player)]?.UnitData?.[String(net)];
         entity.cost = recordedCost(record?.Cost) ?? recordedCost(info.Cost);
         const spawn = record?.SpawnTime;
-        if (spawn) offsets.push(ms - (spawn - start) * 1000);
+        if (spawn != null && spawn > 0) {
+          const epochMs = spawn * 1000 - ms;
+          earliestEpochMs = Math.min(earliestEpochMs, epochMs);
+          latestEpochMs = Math.max(latestEpochMs, epochMs);
+        }
       } else if (key === "Supply") {
         entity.stock = { points: null, weightKg: [], active: [] };
         if (descriptor.bytes(1)?.length === 4) recordSupplyStock(entity.stock, ms, descriptor.f32(1));
@@ -174,6 +179,9 @@ export function buildScene(model: ReplayModel, metadata: ReplayMetadata, roster:
         const shot = Fields.parse(Fields.parse(envelope.needBytes(3)).needBytes(1));
         shots.push({ ms, shooter, ammo: shot.needInt(3), target: shot.int(6), point: vector(shot.bytes(5)) });
       }
+    } else if (a === 0x00 && b === 0x98 && payload.length === 5) {
+      // 0x0a 是部署阶段；首次 0x14 标记开战。
+      if (sizedPacket(payload, 2).byte() === 0x14) battlePhaseMs ??= ms;
     } else if (a === 0x00 && b === 0x54) {
       const id = sizedPacket(payload, 2).fields(1).int(1) ?? 0;
       const previous = destroyedBuildings.get(id);
@@ -189,10 +197,19 @@ export function buildScene(model: ReplayModel, metadata: ReplayMetadata, roster:
     }
   }
 
-  // 回放流的毫秒与开战时间的差：出生记录给出的差值取中间，留出一秒的出生延迟
-  if (!offsets.length) throw new WireError("回放里没有可以对齐时钟的出生记录");
-  const offset = (Math.max(...offsets) - 1000 + Math.min(...offsets)) / 2;
-  const seconds = (ms: number) => (ms - offset) / 1000;
+  // SpawnTime 只精确到整秒。用出生记录估计录像第 0 毫秒的 Unix 时间；
+  // 没有出生记录的房间可用录像模型自身的 UTC 日期。
+  const streamEpochMs = Number.isFinite(earliestEpochMs)
+    ? (earliestEpochMs + latestEpochMs + 1000) / 2
+    : Date.parse(model.Date ?? "");
+  if (!Number.isFinite(streamEpochMs)) throw new WireError("回放里没有可以对齐时钟的出生记录或录像日期");
+  const recordedStart = stats.StartTime;
+  const hasStart = recordedStart != null && recordedStart > 0;
+  const battleStartMs = hasStart ? recordedStart * 1000 - streamEpochMs : battlePhaseMs;
+  if (battleStartMs === null) throw new WireError("回放缺少开战时间和开战阶段记录");
+  const seconds = (ms: number) => (ms - battleStartMs) / 1000;
+  // 自定义房间的 StartTime 为 0，击毁记录仍使用整秒 Unix 时间。
+  const start = hasStart ? recordedStart : Math.floor((streamEpochMs + battleStartMs) / 1000);
 
   const deaths = (details.UnitDeaths ?? [])
     .filter(d => d.Time != null && d.VictimNetId != null)

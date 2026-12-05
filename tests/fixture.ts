@@ -101,6 +101,8 @@ const ms = (seconds: number) => seconds * 1000 + DELAY;
 export function stream(supplyReason?: number[]) {
   const s = new Bytes();
   const record = (time: number, payload: Uint8Array) => s.bytes(1, new Bytes().int(2, time).bytes(3, payload).data);
+  record(0, sized([0, 0x98], Uint8Array.of(0x0a)));
+  record(3500, sized([0, 0x98], Uint8Array.of(0x14)));
   // 11 号玩家：BMP-3（可载 7 人）和一队摩托化步兵；12 号玩家：T-72B
   record(ms(10), spawn("Unit", 20, 11, unit(3, 18), [100, 10, 200]));
   record(ms(10), spawn("Unit", 21, 11, unit(60), [103, 10, 200]));
@@ -149,13 +151,13 @@ export function stream(supplyReason?: number[]) {
   return s.data;
 }
 
-export function archive(id = MATCH, supplyReason?: number[]) {
+export function archive(id = MATCH, supplyReason?: number[], startTime = START) {
   const json = (v: unknown) => strToU8(JSON.stringify(v));
   const model = {
     Id: id, ClientVersion: "test-1", Duration: 120, WinnerTeam: 1,
     Details: {
       FightStatistic: {
-        StartTime: START, TotalObjectiveZonesCount: 5, Data: {
+        StartTime: startTime, TotalObjectiveZonesCount: 5, Data: {
           11: { UnitData: { 20: { SpawnTime: START + 10, Cost: "0" }, 21: { SpawnTime: START + 10 } } },
           12: { UnitData: { 30: { SpawnTime: START + 12 } } },
         },
