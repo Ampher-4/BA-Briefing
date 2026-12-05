@@ -10,7 +10,10 @@
   <body>
     <header class="bar">
       <div class="brand"><span class="mark" aria-hidden="true"></span>BA-Briefing<span class="sep" aria-hidden="true"></span><span>《Broken Arrow》对局回放</span></div>
-      <button class="bar-button" id="models-open" type="button" aria-pressed="false">单位模型</button>
+      <nav class="bar-previews" aria-label="预览">
+        <button class="bar-button" id="maps-open" type="button" aria-haspopup="dialog" aria-controls="map-preview">地图预览</button>
+        <button class="bar-button" id="models-open" type="button" aria-pressed="false">单位模型</button>
+      </nav>
       <label class="theme"><span>主题</span> <select id="theme" aria-label="主题"></select></label>
       <a class="repo" href="https://github.com/JohnJinHM/BA-Briefing" target="_blank" rel="noreferrer">GitHub</a>
     </header>
@@ -88,6 +91,28 @@
       </aside>
     </main>
 
+    <dialog id="map-preview" aria-labelledby="map-preview-title">
+      <header class="map-preview-head">
+        <h2 id="map-preview-title">地图预览</h2>
+        <select id="map-choice" aria-label="选择地图" disabled></select>
+        <button id="map-close" type="button" aria-label="关闭地图预览">关闭</button>
+      </header>
+      <div class="map-preview-stage">
+        <div id="map-canvas"></div>
+        <div id="map-labels" aria-hidden="true"></div>
+        <div class="map-message"><span id="map-status" role="status"></span><button id="map-retry" type="button" hidden>重试</button></div>
+      </div>
+      <footer class="map-preview-tools">
+        <button id="map-overview" type="button">目标区总览</button>
+        <button id="map-full" type="button">完整地图</button>
+        <button id="map-orbit" type="button" aria-pressed="false">单指旋转</button>
+        <span class="map-mouse-help">左键旋转 · 右键平移 · 滚轮缩放</span>
+        <div class="map-zoom">
+          <button id="map-minus" type="button" aria-label="缩小地图">−</button>
+          <button id="map-plus" type="button" aria-label="放大地图">+</button>
+        </div>
+      </footer>
+    </dialog>
     <div class="drop-overlay" id="drop-overlay" hidden><p>松开以导入回放</p></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

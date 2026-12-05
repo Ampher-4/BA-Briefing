@@ -103,13 +103,67 @@ async function setGallery(on: boolean) {
 modelsButton.onclick = () => void setGallery(!galleryOpen);
 // 图鉴打开时，回放的空格、方向键和 F1 不生效；Esc 关上图鉴
 window.addEventListener("keydown", e => {
-  if (!galleryOpen) return;
+  if (!galleryOpen || mapDialog.open) return;
   if (e.key === "Escape") { e.preventDefault(); void setGallery(false); return; }
   if (e.code === "Space" || e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "F1") {
     e.stopPropagation();
     if (e.key === "F1") e.preventDefault();
   }
 }, true);
+
+// ---------------------------------------------------------------- 地图预览
+
+const mapDialog = $<HTMLDialogElement>("map-preview");
+const mapsButton = $<HTMLButtonElement>("maps-open");
+let mapPreviewSession: AbortController | null = null;
+let resumeMapReplay: typeof viewer.scene = null;
+let deferredShowcase = previewParams.has("map-preview") && !previewParams.has("showcase");
+
+function mapPreviewUrl(slug: string | null) {
+  const url = new URL(location.href);
+  if (slug === null) url.searchParams.delete("map-preview");
+  else url.searchParams.set("map-preview", slug);
+  history.replaceState(null, "", url);
+}
+
+async function openMapPreview() {
+  if (mapPreviewSession) return;
+  const session = new AbortController();
+  mapPreviewSession = session;
+  resumeMapReplay = viewer.isPlaying ? viewer.scene : null;
+  if (viewer.isPlaying) viewer.setPlaying(false);
+  const preferred = new URLSearchParams(location.search).get("map-preview") || viewer.scene?.map || null;
+  const choice = $<HTMLSelectElement>("map-choice");
+  choice.disabled = true;
+  choice.replaceChildren();
+  $("map-status").textContent = "正在打开地图预览…";
+  $("map-retry").hidden = true;
+  mapDialog.showModal();
+  mapPreviewUrl(preferred ?? "");
+  try {
+    const { mountMapPreview } = await import("./map-preview");
+    if (mapDialog.open && !session.signal.aborted) mountMapPreview(mapDialog, replayThemes.find(t => t.id === themeSelect.value) ?? initialTheme,
+      preferred, session.signal, mapPreviewUrl);
+  } catch {
+    if (!session.signal.aborted) $("map-status").textContent = "地图预览初始化失败，请关闭后重试。";
+  }
+}
+
+mapsButton.onclick = () => void openMapPreview();
+$("map-close").onclick = () => mapDialog.close();
+mapDialog.addEventListener("keydown", e => {
+  e.stopPropagation();
+  if (e.key === "F1") e.preventDefault();
+});
+mapDialog.addEventListener("close", () => {
+  mapPreviewSession?.abort();
+  mapPreviewSession = null;
+  mapPreviewUrl(null);
+  if (resumeMapReplay && viewer.scene === resumeMapReplay) viewer.setPlaying(true);
+  resumeMapReplay = null;
+  mapsButton.focus({ preventScroll: true });
+  if (deferredShowcase) { deferredShowcase = false; void openShowcase(); }
+});
 
 // ---------------------------------------------------------------- 导入
 
@@ -149,6 +203,7 @@ async function open(source: File | SceneFile) {
   if (busy) return;
   const importing = source instanceof File;
   if (importing) {
+    if (mapDialog.open) { deferredShowcase = false; resumeMapReplay = null; mapDialog.close(); }
     void setGallery(false);
     showcaseDownload.abort();
     if (loadingShowcase) viewer.clear(EMPTY);
@@ -317,5 +372,6 @@ viewer.onChange = sync;
 
 $("trail-open").onclick = () => { if (!busy) void viewer.openTrailMap(); };
 
-if (new URLSearchParams(location.search).has("models")) void setGallery(true);
-void openShowcase();
+if (previewParams.has("map-preview")) void openMapPreview();
+else if (previewParams.has("models")) void setGallery(true);
+if (!deferredShowcase) void openShowcase();
