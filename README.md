@@ -1,83 +1,83 @@
 # BA-Briefing
 
-**简体中文** · [English](README.en.md)
+**English** · [简体中文](README.zh-CN.md)
 
-在浏览器里播放《Broken Arrow》（断箭）的对局回放，查看单位轨迹、开火、击毁和目标区争夺。地图支持跟随单位、切换投影和调节移轴景深。
+Replay *Broken Arrow* matches in your browser. Follow a unit across the map, trace its shots, see who destroyed it and watch objectives change hands. You can switch camera projections and adjust the tilt-shift depth of field.
 
-[打开中文版回放查看器](https://johnjinhm.github.io/BA-Briefing/?lang=zh-CN)
+[Open the replay viewer in English](https://johnjinhm.github.io/BA-Briefing/?lang=en)
 
-[打开 Central Village 展示对局](https://johnjinhm.github.io/BA-Briefing/?showcase=10007718&lang=zh-CN) · 5 对 5 · 39 分 48 秒。首页停在 30:30，镜头框住本场目标区。两队均使用编号化昵称，从 `alpha player 1`、`bravo player 1` 到各队的 5 号。
+[Watch the Central Village showcase](https://johnjinhm.github.io/BA-Briefing/?showcase=10007718&lang=en) to explore a 39-minute, 48-second 5v5 match. It opens paused at 30:30 with the objectives in view. Both teams use anonymized names, from `alpha player 1` to `alpha player 5` and `bravo player 1` to `bravo player 5`.
 
-回放文件只在浏览器里解析，不会上传到任何服务器。
+Your replay files are processed locally in your browser and stay on your device.
 
-回放的战斗声和单位行进声随镜头距离衰减。拖动时间轴上的「音量」可调节响度，刷新后会保留设置。音量调至 0% 即可静音。试听页可跳到航弹落地、核爆、履带行进和旋翼掠过等片段，也可用近、中、远三档听距对比同一个声音。[打开音效试听](https://johnjinhm.github.io/BA-Briefing/?audio-preview&lang=zh-CN)
+Combat and movement sounds fade as the camera moves away. Adjust the timeline volume slider or set it to 0% to mute. The viewer remembers the setting. To hear how distance affects a sound, try the near, medium and far presets for bomb impacts, nuclear blasts, moving tracked vehicles and helicopter flybys. [Open the audio preview](https://johnjinhm.github.io/BA-Briefing/?audio-preview&lang=en)
 
-支持 WebMCP 的浏览器助手可以查询当前回放、预览机位并导出 30/60 fps 的视频。[制作工具与示例](docs/webmcp.md)
+Browser assistants that support WebMCP can inspect the current replay, preview camera positions and export video at 30 or 60 fps. [Production tools and examples](docs/webmcp.md)
 
-## 使用
+## Using the replay viewer
 
-顶栏可切换简体中文和 English。首次访问跟随浏览器语言，手动选择会保存在本机，并同步到其他未指定语言的标签页。分享链接可带 `?lang=en` 或 `?lang=zh-CN` 指定显示语言。切换时会保留当前回放、时间和镜头。
+Use the language selector in the top bar to switch between English and Simplified Chinese. The viewer starts in your browser's language and saves your choice locally. Other open tabs follow that choice unless their URL specifies a language. Add `?lang=en` or `?lang=zh-CN` to share a particular language. Switching languages keeps your match, playback position and camera view.
 
-1. 在游戏里下载或观看一场对局的回放。游戏会把它存到
+1. Download or watch a match replay in the game. Broken Arrow saves it to
 
    ```text
    %USERPROFILE%\AppData\LocalLow\SteelBalalaikaStudio\BrokenArrow\Downloads\Replays
    ```
 
-   文件名形如 `ru_fight_<比赛编号>.replay.zip`。
-2. 打开页面，在右侧栏的「导入战报」里选择这个文件，或者直接把文件拖进页面。
-3. 目标区按阵营着色。单位和轨迹按玩家着色，图例中的每个色点对应一名玩家，悬停可查看昵称。可在侧栏「选项」切换投影、调整景深，以及开关光斑、轨迹、射弹和选中单位的聚焦跟随。「显示补给」默认开启。将鼠标移入补给圈即可查看库存，点击或向上滚动可选中补给。开启「游戏单位标签」还会在圈中心显示补给图标。补给被摧毁时会出现向外扩散的橙色空心圈。
+   Look for a file named `ru_fight_<match ID>.replay.zip`.
+2. Drag the file onto the viewer, or open **Import replay** in the right sidebar and click **Choose a replay file**.
+3. Objectives use team colors. Units and trails use player colors. Hover over a colored dot in the legend to see the player's name. Under **Options**, adjust the projection and depth of field, toggle blips, trails and projectiles, or change whether the camera focuses on and follows the selected unit. **Show supplies** is on by default. Hover over a supply circle to see its stock, then click or scroll up to select it. **In-game unit labels** adds a supply icon at the center of the circle. An expanding orange ring marks a destroyed supply stockpile.
 
-| 操作 | 方式 |
+| Action | Controls |
 |---|---|
-| 旋转视角 | 鼠标左键拖动。触屏上双指转动可调整朝向，也可打开「单指旋转」，左右拖动调整朝向，上下拖动调整俯仰 |
-| 平移视野 | 触屏默认单指拖动。鼠标用中键、右键或 Shift + 左键拖动 |
-| 缩放 | 滚轮以指针为中心缩放，双指捏合以两指中点为中心缩放 |
-| 回到总览 | 载入对局时默认框住本局目标区。点击画面右上角的「回到总览」可恢复初始构图。没有目标区轮廓时显示整张地图 |
-| 跟随单位 | 默认点选单位或在单位上向上滚轮即可聚焦并跟随。向下滚轮、平移、双指操作或点 × 结束本次跟随。可在选项中关闭此功能 |
-| 查看单位 | 点选；悬停显示名称 |
-| 播放、暂停 | 空格，或时间轴左侧的按钮 |
-| 时间轴摧毁柱 | 悬停查看该时段的击毁双方。点击柱子跳至首个事件，点击列表行可跳至指定击毁。 |
-| 导出整局轨迹图 | 从右侧「对局」点击「预览轨迹图」，点击底部的「返回回放」可直接退出轨迹图。预览起始视角跟随回放，可独立旋转、平移、缩放，切换投影和景深，也可「俯视整局」。默认按玩家着色，可切阵营色。单位与弹药透明度默认分别为 20% 和 5%，双方路线重合处混合显示两队颜色。点位框和名称可分别开关。底图就绪后点击「导出轨迹图 PNG」导出当前构图，长边 1920 像素。若底图不可用，预览会提示，仍可保存地形和轨迹。 |
-| 前后五秒 | ← → |
-| 倍速 | 时间轴上的倍速按钮，0.5× 到 32× |
-| 导出视频 | 调好镜头后点击时间轴右侧的「导出视频」，选择起止时间、倍速、分辨率和帧率，生成后点击「保存 MP4」。自动尺寸沿用当前画幅，长边最多 1920 像素；720p、1080p、1440p 和 4K 按 16:9 输出，画幅不同时居中留黑边。视频沿用当前投影、景深、图层和单位跟随，在本机生成，默认 30 fps，也可选择 60 fps。 |
-| 隐藏或恢复界面 | F1 |
-| 击毁报幕 | 在「选项」中开关、调节大小和不透明度。默认大小 50%、不透明度 100%。两个滑杆的设置会在本机记住，视频预览与导出沿用相同效果，导出时也可单独开关报幕。 |
-| 查看单位模型 | 点顶栏右上角的「单位模型」。每个模型一张卡片，显示近景、识别特征、部件和单位表里对应的单位。可切换本机、队友、对手配色，以及旋转、斜视、侧视、俯视视角，也可拖动单个模型。「地图尺度」按回放的默认视距和全图视距并排显示全部单位模型。地址加 `?models` 可直接打开，按 Esc 返回回放。 |
+| Rotate the camera | Drag with the left mouse button. On a touchscreen, twist with two fingers, or enable **One-finger orbit** and drag horizontally to rotate or vertically to tilt. |
+| Pan | Drag with the middle or right mouse button, or hold Shift and drag with the left button. On a touchscreen, drag with one finger by default. |
+| Zoom | Scroll to zoom around the pointer. Pinch to zoom around the midpoint between your fingers. |
+| Reset the view | Click **Reset view** in the upper right to frame the match objectives as they appeared when the replay opened. If there are no objective outlines, the camera frames the whole map. |
+| Follow a unit | By default, clicking a unit or scrolling up over it focuses the camera and starts following. Scroll down, pan, use a two-finger gesture or click × to stop. You can disable automatic following under **Options**. |
+| Inspect a unit | Hover to see its name. Click to inspect it. |
+| Play or pause | Press Space or click the button on the left of the timeline. |
+| Inspect kills on the timeline | Hover over a bar to see who destroyed whom during that interval. Click the bar to jump to its first kill, or click a row in the list to jump to that event. |
+| Export a trail map | Under **Match** in the right sidebar, click **Open trail map**. The preview starts at the replay camera position and lets you rotate, pan, zoom, adjust projection and depth of field, or choose **Top-down overview**. Trails use player colors by default. Switch to team colors to see where the two sides' paths overlap. Unit and munition trails start at 20% and 5% opacity respectively. Toggle objective outlines and names independently. Click **Save trail map PNG** to export the current view at 1920 pixels on its longest edge. If the base map fails to load, you can still save the terrain and trails. Click **Back to replay** at the bottom to return. |
+| Step backward or forward | Press ← or → to move five seconds. |
+| Change speed | Use the speed button on the timeline to choose from 0.5× to 32×. |
+| Export video | Frame the shot and click **Export video** on the right of the timeline. Choose the start and end times, speed, resolution and frame rate (30 fps by default, or 60 fps). Click **Save MP4** when rendering finishes. Auto keeps the current aspect ratio, up to 1920 pixels on the longest edge. The 720p, 1080p, 1440p and 4K presets use 16:9 and add black bars if needed. Rendering runs locally and uses your current projection, depth of field, layers and unit-follow setting. |
+| Hide or show the interface | Press F1. |
+| Adjust the kill feed | Under **Options**, toggle **Kill feed** or adjust its size and opacity. The defaults are 50% size and 100% opacity. The viewer saves both sliders locally and applies them to the video preview and export. You can also toggle the feed for an individual export. |
+| Browse unit models | Click **Unit models** in the top bar to see each model up close with its identifying features, parts and matching entries in the unit catalog. Switch between your own, allied and enemy colors. Choose a rotating, angled, side or top view, or drag an individual model. **Map scale** compares all models at the default replay distance and at whole-map distance. Add `?models` to the URL to open the gallery directly. Press Esc to return. |
 
-目前支持游戏 1.3.0 的回放格式 1。22 张正式地图均带地形、房区建筑和大型地物。道路、水域、林地和建成区按游戏原始的每像素 3 米绘制。地图包以外的场景会退回平地显示。
+The viewer supports replay format 1 from Broken Arrow 1.3.0. All 22 official maps include terrain, buildings and major landmarks. Roads, water, forests and built-up areas are drawn at the game's original resolution of 3 meters per pixel. Scenarios outside the map pack use flat terrain.
 
-## 导出矢量地图
+## Export vector maps
 
-[下载全部 22 张分层 SVG（ZIP）](https://johnjinhm.github.io/BA-Briefing/downloads/BA-Briefing-map-svg.zip)
+[Download all 22 layered SVG maps (ZIP)](https://johnjinhm.github.io/BA-Briefing/downloads/BA-Briefing-map-svg.zip)
 
-可从随包地表数据生成 22 张独立 SVG，在矢量编辑器中单独选取道路、跑道、水域、林地和建成区。默认轮廓简化容差为 0.7 个源像素，传入 `--tolerance 0` 可保留原始像素边界。
+To generate the SVGs yourself, run the commands below against the bundled map data. In a vector editor, you can select roads, runways, water, forests and built-up areas independently. The default outline simplification tolerance is 0.7 source pixels. Pass `--tolerance 0` to preserve the original pixel boundaries.
 
 ```powershell
 python -m pip install rasterio shapely pillow
 python scripts/export-map-svg.py --maps public/maps --out .local/map-svg
 ```
 
-## 开发
+## Development
 
-需要 Node.js 22.12 或更新的版本。
+Use Node.js 22.12 or later.
 
 ```powershell
 npm ci
-npm run dev         # 本地开发服务器
-npm test            # 单元测试（vitest）
-npm run typecheck   # 类型检查
-npm run build       # 输出到 dist/
-npm run preview     # 预览 dist/
+npm run dev         # Start the local development server
+npm test            # Run unit tests with Vitest
+npm run typecheck   # Check TypeScript types
+npm run build       # Build into dist/
+npm run preview     # Serve the built site from dist/
 ```
 
-仓库结构和数据流见 [docs/architecture.md](docs/architecture.md)，部署见 [docs/deployment.md](docs/deployment.md)，协作约定见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+The project guides cover the repository layout and data flow, deployment, and contribution workflow in Simplified Chinese. [Architecture](docs/architecture.md) · [Deployment](docs/deployment.md) · [Contributing](CONTRIBUTING.md)
 
-共享渲染器、地图资源和单位表通过 `npm run sync` 从 [BAX](https://github.com/JohnJinHM/BAX) 同步。网页触控在本仓库维护，同步时会保留。
+Run `npm run sync` to bring in the shared renderer, map assets and unit tables from BAX. The browser touch controls are maintained in this repository and preserved during sync. [BAX on GitHub](https://github.com/JohnJinHM/BAX)
 
-## 许可
+## License
 
-代码采用 MIT 许可，见 [LICENSE](LICENSE)。地图底图、地形与单位数据取自游戏文件，权利归原权利人所有，不在 MIT 许可范围内，详见 [NOTICE.md](NOTICE.md)。
+The code uses the [MIT License](LICENSE). The base maps, terrain and unit data come from game files and remain the property of their respective rights holders. [Asset notices](NOTICE.md)
 
-本项目是玩家自制的非官方工具，与 Steel Balalaika 及发行商无关。
+BA-Briefing is an unofficial fan project with no affiliation to Steel Balalaika or the game's publisher.
