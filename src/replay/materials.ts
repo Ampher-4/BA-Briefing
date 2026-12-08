@@ -45,6 +45,8 @@ attribute float tone;
 attribute float fade;
 attribute vec2 cover;
 varying vec3 vNormal;
+varying vec3 vWorld;
+varying float vIsOrtho;
 varying vec3 vColor;
 varying float vTone;
 varying float vHeight;
@@ -52,13 +54,16 @@ varying float vFade;
 varying vec2 vCover;
 void main() {
   mat4 model = modelMatrix * instanceMatrix;
+  vec4 world = model * vec4(position * uScale, 1.0);
+  vWorld = world.xyz;
+  vIsOrtho = step(0.5, projectionMatrix[3][3]);
   vNormal = normalize(mat3(model) * normal);
   vColor = instanceColor;
   vTone = tone;
   vHeight = position.y;
   vFade = fade;
   vCover = cover;
-  gl_Position = projectionMatrix * viewMatrix * model * vec4(position * uScale, 1.0);
+  gl_Position = projectionMatrix * viewMatrix * world;
 }`;
 
 const unitFragment = /* glsl */ `
@@ -72,6 +77,8 @@ uniform float uTime;
 uniform float uCover;
 uniform float uCoverFlicker;
 varying vec3 vNormal;
+varying vec3 vWorld;
+varying float vIsOrtho;
 varying vec3 vColor;
 varying float vTone;
 varying float vHeight;
@@ -79,8 +86,10 @@ varying float vFade;
 varying vec2 vCover;
 void main() {
   vec3 n = normalize(vNormal);
-  // 正交镜头下视线方向处处相同：取视图矩阵的第三行
-  vec3 toCamera = normalize(vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]));
+  // 兼容正交与透视镜头：正交取视图矩阵第三行，透视取指向相机的世界向量
+  vec3 toCamera = vIsOrtho > 0.5
+    ? normalize(vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]))
+    : normalize(cameraPosition - vWorld);
   float rim = pow(1.0 - abs(dot(n, toCamera)), 2.0);
   // 识别部件（导弹、镜筒、货箱、旋翼）提亮，底盘压暗
   vec3 base = vTone >= 0.0 ? mix(vColor, vec3(1.0), vTone * 0.85) : vColor * (1.0 + vTone);
@@ -178,6 +187,8 @@ attribute vec4 garrison;
 attribute float destroyedAt;
 uniform float uReplayTime;
 varying vec3 vNormal;
+varying vec3 vWorld;
+varying float vIsOrtho;
 varying vec4 vGarrison;
 void main() {
   #ifdef DESTROYED_BUILDING
@@ -194,6 +205,8 @@ void main() {
     model = model * instanceMatrix;
   #endif
   vec4 world = model * vec4(position, 1.0);
+  vWorld = world.xyz;
+  vIsOrtho = step(0.5, projectionMatrix[3][3]);
   vNormal = normalize(mat3(model) * normal);
   vGarrison = garrison;
   gl_Position = projectionMatrix * viewMatrix * world;
@@ -205,13 +218,21 @@ uniform vec3 uSide;
 uniform vec3 uRoof;
 uniform float uTint;
 varying vec3 vNormal;
+varying vec3 vWorld;
+varying float vIsOrtho;
 varying vec4 vGarrison;
 void main() {
   vec3 n = normalize(vNormal);
   vec3 base = mix(uSide, uRoof, smoothstep(0.55, 0.9, n.y));
   vec3 color = lit(base, n);
+  // AC7 建筑全息 Fresnel 边缘亮线：在深黑蓝底图上勾勒出清晰的建筑体块
+  vec3 toCam = vIsOrtho > 0.5
+    ? normalize(vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]))
+    : normalize(cameraPosition - vWorld);
+  float fresnel = pow(1.0 - abs(dot(n, toCam)), 2.4);
+  color += vec3(0.30, 0.71, 0.92) * fresnel * 0.16;
   // 有步兵驻守：墙面向玩家色染一层，屋顶更亮，远看也能认出是哪一方占着；亮度与全息单位的填充相当
-  vec3 held = lit(vGarrison.rgb, n) * mix(0.95, 1.25, smoothstep(0.55, 0.9, n.y));
+  vec3 held = lit(vGarrison.rgb, n) * mix(0.95, 1.25, smoothstep(0.55, 0.9, n.y)) + vGarrison.rgb * fresnel * 0.35;
   color = mix(color, held, vGarrison.a * uTint);
   #ifdef DESTROYED_BUILDING
     gl_FragColor = vec4(color * 0.40, 0.60);
@@ -298,10 +319,12 @@ export function buildingOutlineMaterial() {
 const terrainVertex = /* glsl */ `
 varying vec3 vWorld;
 varying vec2 vUv;
+varying float vIsOrtho;
 void main() {
   vec4 world = modelMatrix * vec4(position, 1.0);
   vWorld = world.xyz;
   vUv = uv;
+  vIsOrtho = step(0.5, projectionMatrix[3][3]);
   gl_Position = projectionMatrix * viewMatrix * world;
 }`;
 
@@ -328,8 +351,10 @@ uniform vec3 uBuilt;
 uniform float uCanopy;
 uniform float uCanopyAlpha;
 uniform float uCanopyWallAlpha;
+uniform vec3 uLampTint;
 varying vec3 vWorld;
 varying vec2 vUv;
+varying float vIsOrtho;
 
 float line(float coord, float width) {
   float d = abs(fract(coord - 0.5) - 0.5) / max(fwidth(coord), 1e-4);
@@ -358,9 +383,11 @@ void main() {
     color = mix(color, uRoad, cover.g * 0.75);
     #endif
     // 林冠是一层高 uCanopy 米的薄板：沿视线从冠顶高度往下找第一处林地。
-    // 冠顶处命中画顶面，更低处命中画朝向镜头的侧壁；俯视时视线垂直，退化成平铺的林地
-    vec3 toCamera = normalize(vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]));
-    vec2 lean = toCamera.xz / max(toCamera.y, 0.25) * uCanopy;
+    // 兼容正交与透视相机，斜视低角度下也能呈现真实立体树冠厚度
+    vec3 toCamera = vIsOrtho > 0.5
+      ? normalize(vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]))
+      : normalize(cameraPosition - vWorld);
+    vec2 lean = toCamera.xz / max(toCamera.y, 0.28) * uCanopy;
     vec2 top = vWorld.xz + lean;
     float seen = forestAt(top);
     // 顶面：半透明的林冠色，底图的明暗起伏透得出来；边缘一圈略亮，读得出林子的轮廓
@@ -382,20 +409,23 @@ void main() {
   vec3 n = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
   if (n.y < 0.0) n = -n;
   color *= 1.0 - uRelief * 0.5 + uRelief * 0.65 * max(dot(n, uLightDir), 0.0);
-  // 两级坐标网格：细格在格子小于约 25 像素时淡出，粗格（4 倍间距）一直保留，全图时不会变成方格纸
+  // 弱化着色器内置栅格/等高线，让位于 AC7 三维矢量精密网格与矢量等高线
   vec2 minor = vWorld.xz / uGridSpacing, major = minor / 4.0;
   float minorLine = max(line(minor.x, 1.0), line(minor.y, 1.0));
   float majorLine = max(line(major.x, 1.0), line(major.y, 1.0));
   float minorFade = 1.0 - smoothstep(0.02, 0.045, fwidth(minor.x));
   float majorFade = 1.0 - smoothstep(0.03, 0.09, fwidth(major.x));
-  color = mix(color, uGrid, max(minorLine * 0.4 * minorFade, majorLine * 0.45 * mix(0.55, 1.0, majorFade)));
+  color = mix(color, uGrid, max(minorLine * 0.10 * minorFade, majorLine * 0.10 * mix(0.55, 1.0, majorFade)));
   float alt = vWorld.y / uContourInterval;
   float contour = line(alt, 1.0) * smoothstep(0.02, 0.2, fwidth(alt)) * (1.0 - smoothstep(0.6, 1.2, fwidth(alt)));
-  color = mix(color, uContour, contour * 0.5);
-  // 地图四边渐隐到底色，像一张放在桌上的图
+  color = mix(color, uContour, contour * 0.10);
+  // 两侧光学灯效掠射微光
+  float edgeGlow = pow(abs(vUv.x - 0.5) * 2.0, 3.2) * 0.02;
+  color += uLampTint * edgeGlow;
+  // 地图四边柔和衔接到底部光学玻璃桌
   vec2 size = uBounds.zw - uBounds.xy;
   vec2 q = min(vWorld.xz - uBounds.xy, uBounds.zw - vWorld.xz) / max(size.x, size.y);
-  float edge = smoothstep(0.0, 0.035, min(q.x, q.y));
+  float edge = smoothstep(0.0, 0.018, min(q.x, q.y));
   color = mix(uBackground, color, edge);
   gl_FragColor = vec4(color, 1.0);
   #include <colorspace_fragment>
@@ -426,6 +456,7 @@ export function terrainMaterial(light: LightUniforms, theme: ReplayTheme, map: T
       uCanopy: { value: 0 },
       uCanopyAlpha: { value: 0.5 },
       uCanopyWallAlpha: { value: 0.7 },
+      uLampTint: { value: new Color(0x2d8cff) },
     },
     vertexShader: terrainVertex,
     fragmentShader: terrainFragment,
@@ -453,6 +484,9 @@ export function terrainMaterial(light: LightUniforms, theme: ReplayTheme, map: T
   return {
     material: m,
     setTheme,
+    setLampColor(hex: number) {
+      m.uniforms.uLampTint.value.setHex(hex);
+    },
     roadMaterial() {
       return new ShaderMaterial({
         uniforms: m.uniforms, vertexShader: terrainVertex, fragmentShader: terrainFragment,

@@ -6,6 +6,7 @@ import { lightUniforms } from "./replay/materials";
 import { ObjectiveLayer } from "./replay/objectives";
 import { INITIAL_YAW, ReplayStage } from "./replay/stage";
 import type { ReplayTheme } from "./replay/theme";
+import { buildAc7Cartography, type Ac7Cartography } from "./replay/ac7-cartography";
 
 export function mountMapPreview(dialog: HTMLDialogElement, theme: ReplayTheme, preferred: string | null,
   signal: AbortSignal, onSelect: (slug: string) => void) {
@@ -17,6 +18,7 @@ export function mountMapPreview(dialog: HTMLDialogElement, theme: ReplayTheme, p
   const base = import.meta.env.BASE_URL + "maps/";
   let entries: MapEntry[] = [];
   let map: ReplayMap | null = null;
+  let cartography: Ac7Cartography | null = null;
   let loading = false;
   let anchors: { element: HTMLElement; point: Vector3 }[] = [];
   let overviewPoints: Vector3[] = [];
@@ -30,6 +32,11 @@ export function mountMapPreview(dialog: HTMLDialogElement, theme: ReplayTheme, p
   };
 
   function clearMap() {
+    if (cartography) {
+      stage.scene.remove(cartography.group);
+      cartography.dispose();
+      cartography = null;
+    }
     if (map) {
       stage.scene.remove(map.terrain.root);
       map.terrain.dispose();
@@ -47,7 +54,7 @@ export function mountMapPreview(dialog: HTMLDialogElement, theme: ReplayTheme, p
     if (!map) return;
     const { bounds, height } = map.terrain;
     stage.yaw = whole ? 0 : INITIAL_YAW;
-    stage.tilt = whole ? Math.PI / 2 : 1.02;
+    stage.tilt = whole ? Math.PI / 2 : 0.76;
     if (whole || !overviewPoints.length) {
       stage.fit(bounds, height((bounds.xmin + bounds.xmax) / 2, (bounds.zmin + bounds.zmax) / 2));
     } else stage.fitPoints(overviewPoints);
@@ -55,6 +62,8 @@ export function mountMapPreview(dialog: HTMLDialogElement, theme: ReplayTheme, p
   function display(next: ReplayMap) {
     map = next;
     stage.scene.add(next.terrain.root);
+    cartography = buildAc7Cartography(next.terrain.bounds, next.terrain.height);
+    stage.scene.add(cartography.group);
     const objectives = next.info.objectives.filter(o => o.outline.length >= 3);
     zones.build(objectives.map(o => ({ id: o.uid, name: o.name, outline: o.outline })), next.terrain.height);
     overviewPoints = objectives.flatMap(o => o.outline.map(([x,z]) => new Vector3(x, next.terrain.height(x,z), z)));

@@ -8,6 +8,12 @@ dist/
 /.local/
 *.replay.zip
 
+# 独立子仓库形式的主题原型
+/themes/ac7briefing/
+
+__pycache__/
+*.pyc
+
 .env
 .env.*
 .DS_Store

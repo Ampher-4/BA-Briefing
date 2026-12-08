@@ -19,7 +19,8 @@ import { ProjectileLayer } from "./projectiles";
 import { prepareScene, radarLabelAt, sampleTrack, supplyLabelAt, type ReplayScene, type SceneFile } from "./scene";
 import { INITIAL_YAW, ReplayStage, type Projection } from "./stage";
 import { heightfieldTerrain, type ReplayTerrain } from "./terrain";
-import { assignPlayerStyles, briefingTheme, playerLabels, type PlayerStyle, type ReplayTheme } from "./theme";
+import { ac7Theme, assignPlayerStyles, playerLabels, type PlayerStyle, type ReplayTheme } from "./theme";
+import { buildAc7Cartography, type Ac7Cartography } from "./ac7-cartography";
 import { TrailLayer } from "./trails";
 import { roleKindOf } from "./unit-kinds";
 import { UnitLayer } from "./unit-layer";
@@ -45,6 +46,8 @@ export interface ViewerOptions {
   globalKeys?: boolean;
   /** 网页把选项常驻侧栏；嵌入战报时默认收在画面右上角。 */
   optionsHost?: HTMLElement;
+  /** 可选：将投影方式选择器挂载至左侧「镜头与视口」分组。 */
+  projectionHost?: HTMLElement;
   trailFilePrefix?: string;
 }
 
@@ -71,7 +74,7 @@ export interface UnitCard {
 }
 
 const SPEEDS = [0.5, 1, 2, 4, 8, 16, 32];
-const OVERVIEW_TILT = 1.02;
+const OVERVIEW_TILT = 0.76;
 const CENTER_MS = 700;
 const ZOOM_MS = 200;
 const easeOutRemaining = (elapsed: number, duration: number) => (1 - Math.max(0, Math.min(1, elapsed / duration))) ** 3;
@@ -116,8 +119,12 @@ export class ReplayViewer {
   readonly layers: ViewerLayers = { pads: true, supplies: true, trails: true, shots: true, bullets: true, cover: true, garrison: true, focus: true, captions: true, unitLabels: false, autoHideLabels: false };
   /** 观察者、选中单位或载入的对局变化时调用。 */
   onChange: (() => void) | null = null;
+  /** 每帧渲染完毕后调用，供外部 AC7 小地图与 45° 引线画布实时同步。 */
+  onFrameRender: (() => void) | null = null;
 
   private theme: ReplayTheme;
+  private cartography: Ac7Cartography | null = null;
+  private lampHex = 0x2d8cff;
   private units: UnitLayer;
   private badges = new UnitLabels(() => this.stage.invalidate());
   private trails: TrailLayer;
@@ -153,16 +160,17 @@ export class ReplayViewer {
   private loadToken = 0;
   private disposers: (() => void)[] = [];
   private layerInputs = new Map<keyof ViewerLayers, HTMLInputElement>();
+  private layerBranches = new Map<keyof ViewerLayers, HTMLElement>();
   private el: {
     scene: HTMLDivElement; labels: HTMLDivElement; hover: HTMLDivElement; kicker: HTMLParagraphElement; title: HTMLDivElement;
     note: HTMLSpanElement; radar: HTMLDivElement; legend: HTMLDivElement; caption: HTMLCanvasElement;
     status: HTMLParagraphElement; empty: HTMLDivElement; play: HTMLButtonElement; clock: HTMLTimeElement; end: HTMLSpanElement;
-    exportButton: HTMLButtonElement; speed: HTMLButtonElement; pins: HTMLDivElement; seek: HTMLInputElement;
+    exportButton: HTMLButtonElement; speed: HTMLSelectElement; pins: HTMLDivElement; seek: HTMLInputElement;
     follow: HTMLDivElement; followName: HTMLElement;
   };
 
   constructor(host: HTMLElement, private options: ViewerOptions) {
-    this.theme = options.theme ?? briefingTheme;
+    this.theme = options.theme ?? ac7Theme;
     this.root = html("div", "rv");
     const scene = html("div", "rv-scene");
     scene.tabIndex = 0;
@@ -229,9 +237,10 @@ export class ReplayViewer {
     play.setAttribute("aria-label", "播放");
     const time = html("time", "rv-clock", "00:00");
     const end = html("span", "rv-end", "/ 00:00");
-    const speed = html("button", "rv-speed", `${this.speed}×`);
-    speed.type = "button";
+    const speed = html("select", "rv-speed");
     speed.setAttribute("aria-label", "播放倍速");
+    for (const rate of SPEEDS) speed.add(new Option(`${rate}×`, String(rate)));
+    speed.value = String(this.speed);
     const timeline = html("div", "rv-timeline");
     const pins = html("div", "rv-pins");
     const seek = html("input", "rv-seek");
@@ -267,7 +276,7 @@ export class ReplayViewer {
     this.supplies = new SupplyLayer(this.stage.scene);
 
     this.stage.onFrame = now => this.frame(now);
-    this.stage.afterFrame = () => this.updateTransport();
+    this.stage.afterFrame = () => { this.updateTransport(); this.onFrameRender?.(); };
     this.stage.attachControls({
       panOnDrag: type => type === "touch" && rotate.getAttribute("aria-pressed") !== "true",
       onZoom: (factor, x, y) => this.zoomOnUnit(factor, x, y),
@@ -295,10 +304,7 @@ export class ReplayViewer {
     this.disposers.push(() => document.removeEventListener("visibilitychange", visibilityChanged));
 
     play.onclick = () => this.togglePlay();
-    speed.onclick = () => {
-      this.speed = SPEEDS[(SPEEDS.indexOf(this.speed) + 1) % SPEEDS.length];
-      this.updateTransport();
-    };
+    speed.onchange = () => this.setSpeed(Number(speed.value));
     seek.oninput = () => this.seek(Number(seek.value));
     const keys = (e: KeyboardEvent) => {
       if (e.key === "Escape" && document.fullscreenElement === this.root && !e.defaultPrevented
@@ -335,6 +341,7 @@ export class ReplayViewer {
 
     localizeTemplate(this.root);
     if (options.optionsHost) localizeTemplate(options.optionsHost);
+    if (options.projectionHost) localizeTemplate(options.projectionHost);
     this.disposers.push(onLocaleChange(() => {
       if (!this.options.palette) this.applyTheme();
       else this.refreshDisplayText();
@@ -458,15 +465,51 @@ export class ReplayViewer {
     return loadReplayMap(this.options.maps, entry, this.units.light, this.theme);
   }
 
-  /** 换上新地形；没有地图资源时按轨迹范围铺一块平地。 */
+  /** 换上新地形；没有地图资源时按轨迹范围铺一块平地，并同步挂载 AC7 全息测绘层。 */
   private useTerrain(map: ReplayMap | null, scene: ReplayScene) {
     if (map && map === this.map) return;
+    this.cartography?.group.removeFromParent();
+    this.cartography?.dispose();
+    this.cartography = null;
     this.terrain?.root.removeFromParent();
     this.terrain?.dispose();
     this.map = map;
     this.terrain = map?.terrain ?? flatTerrain(this.units.light, this.theme, scene);
     this.terrain.setTheme(this.theme);
+    this.terrain.setLampColor(this.lampHex);
     this.stage.scene.add(this.terrain.root);
+    this.cartography = buildAc7Cartography(this.terrain.bounds, this.terrain.height);
+    this.cartography.setLampColor(this.lampHex);
+    this.stage.scene.add(this.cartography.group);
+  }
+
+  /** 更新三维底板与地形边缘的光学侧灯色温。 */
+  setLampColor(hex: number) {
+    this.lampHex = hex;
+    this.cartography?.setLampColor(hex);
+    this.terrain?.setLampColor(hex);
+    this.stage.invalidate();
+  }
+
+  /** 将镜头焦点直接移到指定世界坐标并退出单位跟随（小地图点击/拖动用）。 */
+  panTo(x: number, z: number) {
+    if (!this.terrain) return;
+    this.stopFollowing();
+    this.stage.focus.set(x, this.terrain.height(x, z), z);
+    this.stage.invalidate();
+  }
+
+  /** 读取本帧指定单位或补给堆在舞台画布上的 2D 屏幕坐标（供 AC7 45° 引线连线用）。 */
+  unitScreenAnchor(id: number): { x: number; y: number } | null {
+    const anchor = this.units.anchor(id);
+    if (anchor) return this.stage.toScreen(new Vector3(anchor.x, anchor.y, anchor.z));
+    if (this.layers.supplies && this.terrain) {
+      const supply = this.match?.scene.supplies.find(s => s.id === id);
+      if (supply) {
+        return this.stage.toScreen(new Vector3(supply.x, this.terrain.height(supply.x, supply.z), supply.z));
+      }
+    }
+    return null;
   }
 
   // ---------------------------------------------------------------- 观察者、图层、主题
@@ -482,6 +525,8 @@ export class ReplayViewer {
     this.layers[key] = on;
     const input = this.layerInputs.get(key);
     if (input) input.checked = on;
+    const branch = this.layerBranches.get(key);
+    if (branch) branch.dataset.disabled = String(!on);
     if (key === "unitLabels" && !on) this.badges.hide();
     if (key === "supplies" && !on) {
       this.badges.hide();
@@ -497,34 +542,71 @@ export class ReplayViewer {
 
   private mountOptions() {
     const panel = html("div", "rv-options");
-    const layerOption = (key: keyof ViewerLayers, label: string) => {
-      const row = html("label");
+    const layerOption = (key: keyof ViewerLayers, label: string, rowClass = "") => {
+      const row = html("label", rowClass);
+      const text = html("span", "rv-opt-label", label);
       const box = html("input");
       box.type = "checkbox";
       box.checked = this.layers[key];
       box.onchange = () => this.setLayer(key, box.checked);
       this.layerInputs.set(key, box);
-      row.append(box, label);
+      row.append(box, text);
       return row;
     };
-    for (const [key, label] of [["pads", "脚下光斑"], ["supplies", "显示补给"], ["trails", "近期轨迹"], ["shots", "射弹与开火"], ["focus", "聚焦并跟随选中单位"], ["captions", "击毁报幕"]] as const) {
-      panel.append(layerOption(key, label));
-    }
-    panel.append(this.captionControl("sizePercent", "报幕大小"), this.captionControl("opacityPercent", "报幕不透明度"));
     const projection = html("select");
-    projection.append(new Option("正交", "orthographic"), new Option("透视", "perspective"));
+    projection.append(new Option("透视", "perspective"), new Option("正交", "orthographic"));
     projection.onchange = () => this.stage.setProjection(projection.value as Projection);
-    const projectionRow = html("label", "rv-option-row", "投影方式");
-    projectionRow.append(projection);
-    panel.append(projectionRow, percentOption("景深", 0, value => this.stage.setDepthOfField(value)));
-    panel.append(layerOption("unitLabels", "游戏单位标签"), layerOption("autoHideLabels", "自动隐藏重叠标签"),
-      percentOption("标签不透明度", 100, value => this.badges.setOpacity(value)));
+    const projectionRow = html("label", "rv-option-row rv-projection-row");
+    projectionRow.append(html("span", "rv-opt-label", "投影方式"), projection);
 
     if (this.options.optionsHost) {
+      for (const [key, label] of [["pads", "脚下光斑"], ["supplies", "显示补给"], ["trails", "近期轨迹"], ["shots", "射弹与开火"], ["focus", "聚焦并跟随选中单位"]] as const) {
+        panel.append(layerOption(key, label, "vis-row"));
+      }
+      const labelGroup = html("div", "vis-node");
+      labelGroup.append(layerOption("unitLabels", "游戏单位标签", "vis-row vis-parent"));
+      const labelChildren = html("div", "vis-children");
+      labelChildren.dataset.parent = "unitLabels";
+      labelChildren.dataset.disabled = String(!this.layers.unitLabels);
+      labelChildren.append(
+        layerOption("autoHideLabels", "自动隐藏重叠标签", "vis-row vis-branch"),
+        Object.assign(percentOption("标签不透明度", 100, value => this.badges.setOpacity(value)), { className: "rv-option-row vis-row vis-branch" }),
+      );
+      this.layerBranches.set("unitLabels", labelChildren);
+      labelGroup.append(labelChildren);
+      panel.append(labelGroup);
+
+      const captionGroup = html("div", "vis-node");
+      captionGroup.append(layerOption("captions", "击毁报幕", "vis-row vis-parent"));
+      const captionChildren = html("div", "vis-children");
+      captionChildren.dataset.parent = "captions";
+      captionChildren.dataset.disabled = String(!this.layers.captions);
+      captionChildren.append(
+        Object.assign(this.captionControl("sizePercent", "报幕大小"), { className: "rv-option-row vis-row vis-branch" }),
+        Object.assign(this.captionControl("opacityPercent", "报幕不透明度"), { className: "rv-option-row vis-row vis-branch" }),
+      );
+      this.layerBranches.set("captions", captionChildren);
+      captionGroup.append(captionChildren);
+      panel.append(captionGroup);
+
+      if (this.options.projectionHost) {
+        this.options.projectionHost.append(projectionRow);
+        this.disposers.push(() => projectionRow.remove());
+      } else {
+        panel.append(projectionRow);
+      }
       this.options.optionsHost.append(panel);
       this.disposers.push(() => panel.remove());
       return;
     }
+
+    for (const [key, label] of [["pads", "脚下光斑"], ["supplies", "显示补给"], ["trails", "近期轨迹"], ["shots", "射弹与开火"], ["focus", "聚焦并跟随选中单位"], ["captions", "击毁报幕"]] as const) {
+      panel.append(layerOption(key, label));
+    }
+    panel.append(this.captionControl("sizePercent", "报幕大小"), this.captionControl("opacityPercent", "报幕不透明度"));
+    panel.append(projectionRow);
+    panel.append(layerOption("unitLabels", "游戏单位标签"), layerOption("autoHideLabels", "自动隐藏重叠标签"),
+      percentOption("标签不透明度", 100, value => this.badges.setOpacity(value)));
     const menu = html("details", "rv-menu");
     const toggle = html("summary");
     toggle.setAttribute("aria-label", "选项");
@@ -633,7 +715,7 @@ export class ReplayViewer {
   styleOf(id: number) { return this.styles.get(id); }
 
   private applyTheme() {
-    const base = this.options.theme ?? briefingTheme;
+    const base = this.options.theme ?? ac7Theme;
     const palette = this.options.palette;
     const theme = this.theme = palette ? { ...base, objective: { ...base.objective, ...palette.teams } } : base;
     const players = this.match?.scene.players ?? [];
@@ -799,6 +881,14 @@ export class ReplayViewer {
 
   setSpeed(rate: number) {
     this.speed = rate;
+    const { speed } = this.el;
+    speed.querySelector("[data-custom-speed]")?.remove();
+    if (!SPEEDS.includes(rate)) {
+      const option = new Option(`${rate}×`, String(rate));
+      option.dataset.customSpeed = "";
+      speed.add(option);
+    }
+    speed.value = String(rate);
     this.updateTransport();
   }
 
@@ -1094,7 +1184,7 @@ export class ReplayViewer {
 
   private lastUnitChange = 0;
   private updateTransport() {
-    const { play, clock: time, seek, speed, radar } = this.el;
+    const { play, clock: time, seek, radar } = this.el;
     const unit = this.selected === null ? undefined : this.match?.scene.byId.get(this.selected);
     const state = unit && radarLabelAt(unit, this.t);
     const readout = state && unit ? `${unit.name} · ${state}` : "";
@@ -1110,7 +1200,6 @@ export class ReplayViewer {
     play.setAttribute("aria-label", t(this.playing ? "暂停" : "播放"));
     play.disabled = !this.match;
     seek.disabled = !this.match;
-    speed.textContent = `${this.speed}×`;
     // 选中单位的状态随时间变化：播放时每秒通知侧栏一次
     if (this.units.selected !== null) {
       const now = performance.now();
@@ -1129,14 +1218,23 @@ export class ReplayViewer {
     });
   }
 
-  /** 固定读数（地图名、机位、图例、字幕）占住的区域：地图标签落在这里时收起，不压在读数上。 */
+  /** 固定读数、上下悬浮栏及左右面板占住的区域：地图标签落在这里时收起，不压在控件上。 */
   private reservedRects() {
     const host = this.el.labels.getBoundingClientRect();
-    return [".rv-title", ".rv-menu", ".rv-camera-tools", ".rv-team-controls", ".rv-follow:not([hidden])", ".rv-caption:not([hidden])"].flatMap(sel => {
-      const node = this.root.querySelector(sel);
-      if (!node) return [];
+    const nodes: Element[] = [".rv-title", ".rv-menu", ".rv-camera-tools", ".rv-team-controls", ".rv-follow:not([hidden])", ".rv-caption:not([hidden])", ".rv-transport"]
+      .map(sel => this.root.querySelector(sel))
+      .filter((node): node is Element => node !== null);
+    const topBar = document.querySelector<HTMLElement>(".bar");
+    if (topBar && !document.body.classList.contains("hud-hidden")) nodes.push(topBar);
+    const dock = document.getElementById("left-dock");
+    if (dock && !dock.hidden && dock.dataset.collapsed !== "true") nodes.push(dock);
+    const rightIntel = document.getElementById("right-intel");
+    if (rightIntel && !rightIntel.hidden) nodes.push(rightIntel);
+    const satWindow = document.getElementById("sat-window");
+    if (satWindow && !document.body.classList.contains("hud-hidden")) nodes.push(satWindow);
+    return nodes.flatMap(node => {
       const r = node.getBoundingClientRect();
-      if (!r.width) return [];
+      if (!r.width || !r.height) return [];
       return [{ left: r.left - host.left - 6, right: r.right - host.left + 6, top: r.top - host.top - 6, bottom: r.bottom - host.top + 6 }];
     });
   }
@@ -1260,6 +1358,9 @@ export class ReplayViewer {
     window.clearTimeout(this.flickerTimer);
     for (const d of this.disposers) d();
     this.stage.onFrame = this.stage.afterFrame = null;
+    this.cartography?.group.removeFromParent();
+    this.cartography?.dispose();
+    this.cartography = null;
     this.terrain?.dispose();
     this.zones.clear();
     this.supplies.dispose();

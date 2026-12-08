@@ -12,9 +12,9 @@ export interface HudStyle {
 
 export const defaultHudStyle: HudStyle = {
   font: '"Segoe UI", "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif',
-  ground: "#09111b",
-  fg: "#e6e9ee",
-  soft: "#a2abb7",
+  ground: "#030915",
+  fg: "#e2f4ff",
+  soft: "#8eaec4",
 };
 
 /** 从查看器根节点读取画面层变量。根节点还没挂进页面时返回默认值。 */

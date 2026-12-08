@@ -7,7 +7,7 @@ import type { Bounds } from "./terrain";
 import type { ReplayTheme } from "./theme";
 import type { VideoSize } from "./video-export";
 import { attachStageControls, type StageControls } from "./stage-controls";
-import { TiltShift } from "./tilt-shift";
+import { Ac7PostPipeline, defaultAc7PostTuning, type Ac7PostTuning } from "./ac7-post";
 
 export type Projection = "orthographic" | "perspective";
 export type { StageControls } from "./stage-controls";
@@ -28,15 +28,19 @@ export class ReplayStage {
   readonly scene = new Scene();
   private ortho = new OrthographicCamera(-1, 1, 1, -1, 1, DISTANCE * 3);
   private perspective = new PerspectiveCamera(42, 1, 1, DISTANCE * 4);
-  private projection: Projection = "orthographic";
-  private blur = 0;
-  private tiltShift: TiltShift | null = null;
+  private projection: Projection = "perspective";
+  private blur = defaultAc7PostTuning.dof.maxBlur / 12;
+  private post: Ac7PostPipeline | null = null;
+  private postTuning: Ac7PostTuning = {
+    bloom: { ...defaultAc7PostTuning.bloom },
+    dof: { ...defaultAc7PostTuning.dof },
+  };
   get camera() { return this.projection === "perspective" ? this.perspective : this.ortho; }
   /** Orbit distance for this framing, also used as the listener distance in orthographic view. */
   get viewDistance() { return this.span / (2 * Math.tan(this.perspective.fov * Math.PI / 360)); }
   readonly focus = new Vector3();
   yaw = INITIAL_YAW;
-  tilt = 0.82;
+  tilt = 0.76;
   /** 画面高度对应的世界长度。 */
   span = 1400;
   minSpan = 120;
@@ -93,9 +97,8 @@ export class ReplayStage {
 
   private sizeRenderer(ratio: number) {
     this.renderer.setDrawingBufferSize(this.width, this.height, ratio);
-    if (ratio !== this.pixelRatio.value) this.tiltShift?.setPixelRatio(ratio);
     this.pixelRatio.value = ratio;
-    this.tiltShift?.resize(this.width, this.height);
+    this.post?.setSize(this.width, this.height, ratio);
   }
 
   updateCamera() {
@@ -128,6 +131,21 @@ export class ReplayStage {
 
   setDepthOfField(strength: number) {
     this.blur = Math.max(0, Math.min(1, strength));
+    this.postTuning.dof.enabled = this.blur > 0.005;
+    this.postTuning.dof.maxBlur = this.blur * 12;
+    this.post?.applyTuning(this.postTuning);
+    this.invalidate();
+  }
+
+  getPostTuning(): Ac7PostTuning {
+    return { bloom: { ...this.postTuning.bloom }, dof: { ...this.postTuning.dof } };
+  }
+
+  setPostTuning(update: { bloom?: Partial<Ac7PostTuning["bloom"]>; dof?: Partial<Ac7PostTuning["dof"]> }) {
+    if (update.bloom) Object.assign(this.postTuning.bloom, update.bloom);
+    if (update.dof) Object.assign(this.postTuning.dof, update.dof);
+    this.blur = this.postTuning.dof.enabled ? Math.min(1, this.postTuning.dof.maxBlur / 12) : 0;
+    this.post?.applyTuning(this.postTuning);
     this.invalidate();
   }
 
@@ -175,9 +193,13 @@ export class ReplayStage {
   }
 
   renderScene() {
-    if (this.blur > 0) {
-      this.tiltShift ??= new TiltShift(this.renderer, this.scene, this.camera);
-      this.tiltShift.render(this.camera, this.blur, this.width, this.height);
+    const usePost = this.postTuning.bloom.enabled || (this.postTuning.dof.enabled && this.postTuning.dof.maxBlur > 0.05);
+    if (usePost) {
+      if (!this.post) {
+        this.post = new Ac7PostPipeline(this.renderer, this.scene, this.camera, this.width, this.height, this.pixelRatio.value);
+        this.post.applyTuning(this.postTuning);
+      }
+      this.post.render(this.camera, this.focus, this.viewDistance);
     } else {
       this.renderer.render(this.scene, this.camera);
     }
@@ -261,7 +283,7 @@ export class ReplayStage {
   dispose() {
     if (this.pending) cancelAnimationFrame(this.pending);
     this.observer.disconnect();
-    this.tiltShift?.dispose();
+    this.post?.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();
     this.renderer.domElement.remove();

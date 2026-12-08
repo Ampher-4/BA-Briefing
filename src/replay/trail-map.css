@@ -1,37 +1,31 @@
-.rv-trail-layout { width: 100%; height: 100%; display: flex; min-height: 0; min-width: 0; }
+.rv-trail-layout { width: 100%; height: 100%; display: flex; min-height: 0; min-width: 0; padding: 68px clamp(16px, 2.4vw, 36px) 72px; background: #02060e; color: var(--rv-fg, #e2f4ff); font: 12.5px/1.4 system-ui, sans-serif; }
 .rv-trail-stage { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
 .rv-trail-overlay { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; }
-.rv-trail-settings { flex: 0 0 auto; width: min(215px, 38%); padding: 14px; overflow: auto; border-left: 1px solid var(--rv-border, #35424c); }
-.rv-trail-settings fieldset { border: 0; border-bottom: 1px solid var(--rv-border, #35424c); padding: 0 0 12px; margin: 0 0 12px; min-width: 0; }
-.rv-trail-settings legend { color: var(--rv-soft, #b6c1c9); margin-bottom: 8px; }
-.rv-trail-settings label { margin: 7px 0; }
+/* 轨迹图配置面板统一置于左侧，保持右侧空白 */
+.rv-trail-settings { order: -1; flex: 0 0 auto; width: min(240px, 38%); padding: 14px; overflow: auto; background: rgba(4, 11, 23, 0.9); border-right: 1px solid var(--rv-border, rgba(138, 204, 242, 0.28)); }
+.rv-trail-settings fieldset { border: 0; border-bottom: 1px solid var(--rv-border, rgba(138, 204, 242, 0.24)); padding: 0 0 12px; margin: 0 0 12px; min-width: 0; }
+.rv-trail-settings legend { color: var(--rv-accent, #8ce2ff); font: 600 11px var(--rv-mono, monospace), sans-serif; letter-spacing: 0.08em; margin-bottom: 8px; }
+.rv-trail-settings label { margin: 7px 0; display: flex; gap: 6px; align-items: center; color: var(--rv-soft, #9dc4dc); }
 .rv-trail-settings input[type=range] { min-width: 40px; flex: 1; }
-.rv-trail-layout input { accent-color: var(--rv-accent, #70c5f3); }
-.rv-trail-layout output { min-width: 4ch; font-variant-numeric: tabular-nums; }
-.rv-trail-status:not(:empty) { margin-top: 8px; color: var(--rv-soft, #b6c1c9); }
-@media (max-width: 680px) {
-  .rv-trail-layout { flex-direction: column; }
-  .rv-trail-settings { width: 100%; max-height: 32dvh; border-left: 0; }
-}
-.rv-trail-layout label { display: flex; gap: 6px; align-items: center; }
-.rv-trail-layout { background: var(--rv-surface, #161b22); color: var(--rv-fg, #e6e9ee); font: 13px/1.4 system-ui, sans-serif; }
-.rv-trail-layout button, .rv-trail-layout select { font: inherit; color: inherit; background: var(--rv-surface-2, #242c36); border: 1px solid var(--rv-border, #35424c); border-radius: 3px; padding: 3px 6px; }
-.rv-trail-layout output { white-space: nowrap; }
+.rv-trail-layout input { accent-color: var(--rv-accent, #8ce2ff); }
+.rv-trail-layout output { min-width: 4ch; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rv-trail-status:not(:empty) { margin-top: 8px; color: var(--rv-soft, #9dc4dc); }
+.rv-trail-layout button, .rv-trail-layout select { font: inherit; color: inherit; background: var(--rv-surface-2, rgba(12, 30, 52, 0.78)); border: 1px solid var(--rv-border, rgba(138, 204, 242, 0.28)); padding: 4px 7px; }
 .rv-trail-settings[hidden] { display: none; }
-.rv-trail-container { position: absolute; inset: 0; z-index: 1; }
-.rv-trail-container .rv-trail-settings { padding-top: 62px; }
+.rv-trail-container { position: absolute; inset: 0; z-index: 12; }
 .rv-trail-mode .rv-scene::after, .rv-trail-mode :is(.rv-footer, .rv-labels, .rv-title) { visibility: hidden; }
 .rv-trail-mode .rv-transport > :not(.rv-export-open, .rv-trail-back) { display: none; }
 .rv-trail-mode .rv-export-open { margin-left: auto; }
-@container (max-width: 640px) {
-  .rv-trail-container .rv-trail-layout { flex-direction: column; }
-  .rv-trail-container .rv-trail-settings { width: 100%; max-height: 35%; padding: 8px 12px; border-left: 0; }
-}
 
 .rv-trail-settings-toggle {
-  position: absolute; top: 18px; right: 18px; z-index: 1; height: 34px; padding-inline: 9px;
-  background: #131b24; color: var(--rv-fg); border: 1px solid #46525e; border-radius: 4px;
+  position: absolute; top: 14px; left: 14px; z-index: 2; height: 30px; padding-inline: 10px;
+  background: rgba(4, 12, 24, 0.88); color: var(--rv-accent, #8ce2ff); border: 1px solid var(--rv-border, rgba(138, 204, 242, 0.36));
+}
+
+@container (max-width: 640px) {
+  .rv-trail-container .rv-trail-layout { flex-direction: column; }
+  .rv-trail-container .rv-trail-settings { order: 0; width: 100%; max-height: 35%; padding: 8px 12px; border-right: 0; border-bottom: 1px solid var(--rv-border); }
 }
 @media (any-pointer: coarse) {
-  .rv-trail-settings-toggle, .rv-trail-settings :is(button, select) { min-height: 44px; min-width: 44px; }
+  .rv-trail-settings-toggle, .rv-trail-settings :is(button, select) { min-height: 40px; min-width: 40px; }
 }

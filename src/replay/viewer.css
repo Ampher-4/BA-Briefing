@@ -1,184 +1,183 @@
-/* 回放查看器（viewer.ts）。只作用于 .rv 之内，颜色用自己的变量，嵌进应用或独立页面都不受外部样式影响。
-   取值沿用应用默认皮肤（src/shared/theme.css）；地图区域的底色随回放主题变化（--rv-bg）。 */
+/* 回放查看器（viewer.ts）：全面对齐《皇牌空战 7》战术简报视觉。
+   - .rv / .rv-scene 100% 铺满视口，底层三维全息画面延展至上下悬浮控制条背后；
+   - .rv-transport 作为底部悬浮 AC7 标尺控制条，距离浏览器底、左、右边框保持明确间距；
+   - .rv-footer 仅用于瞬时状态、击毁报幕画布与正在跟随胶囊，位于悬浮底栏之上。 */
 
 .rv {
-  --rv-bg: #09111b;
-  --rv-surface: #161b22;
-  --rv-surface-2: #1d232c;
-  --rv-fg: #e6e9ee;
-  --rv-soft: #a2abb7;
-  --rv-muted: #8b949e;
-  --rv-border: rgb(255 255 255 / 0.09);
-  --rv-accent: #4cc2ff;
+  --rv-bg: #02060e;
+  --rv-surface: rgba(3, 10, 22, 0.8);
+  --rv-surface-2: rgba(12, 30, 52, 0.78);
+  --rv-fg: #e2f4ff;
+  --rv-soft: #9dc4dc;
+  --rv-muted: #6f94ae;
+  --rv-border: rgba(138, 204, 242, 0.28);
+  --rv-accent: #8ce2ff;
+  --rv-seek-fill: #8ce2ff;
+  --rv-seek-track: rgba(114, 172, 206, 0.28);
   --rv-mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
   position: relative;
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
+  display: block;
+  width: 100%;
   height: 100%;
   min-height: 0;
   container-type: inline-size;
   color: var(--rv-fg);
   font-family: "Segoe UI", "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
-  font-size: 13px;
+  font-size: 12.5px;
 }
 .rv *, .rv *::before, .rv *::after { box-sizing: border-box; }
 .rv button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
-.rv button:disabled { cursor: default; opacity: 0.45; }
-.rv button:focus-visible, .rv input:focus-visible { outline: 2px solid var(--rv-accent); outline-offset: 2px; }
+.rv button:disabled { cursor: default; opacity: 0.42; }
+.rv button:focus-visible, .rv input:focus-visible, .rv select:focus-visible { outline: 1.5px solid var(--rv-accent); outline-offset: 2px; }
 .rv p { margin: 0; }
 
-.rv-scene { position: relative; overflow: hidden; background: var(--rv-bg); isolation: isolate; outline: none; }
-.rv-scene:focus-visible { box-shadow: inset 0 0 0 2px var(--rv-accent); }
+.rv-scene { position: absolute; inset: 0; overflow: hidden; background: var(--rv-bg); isolation: isolate; outline: none; }
+.rv-scene:focus-visible { box-shadow: inset 0 0 0 1.5px var(--rv-accent); }
 .rv-stage, .rv-labels { position: absolute; inset: 0; }
 .rv-stage { cursor: grab; }
 .rv-stage:active { cursor: grabbing; }
 .rv-labels { pointer-events: none; overflow: hidden; }
 .rv-game-labels { position: absolute; inset: 0; width: 100%; height: 100%; }
-/* 四角压暗：把注意力收在画面中部，固定读数下面也更干净 */
-.rv-scene::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background:
-    radial-gradient(ellipse at 52% 55%, transparent 52%, rgb(0 0 0 / 0.38) 100%),
-    linear-gradient(to right, rgb(0 0 0 / 0.32), transparent 260px);
-  z-index: 0;
-}
+/* 与 04 实战地图保持一致：取消深黑四角暗角，让两侧光学灯效通透 */
+.rv-scene::after { display: none; }
 .rv-labels, .rv-title, .rv-footer, .rv-empty { z-index: 1; }
 
-.rv-title { position: absolute; left: 24px; top: 20px; pointer-events: none; text-shadow: 0 1px 8px rgb(0 0 0 / 0.7); }
-.rv-title p { font-size: 11px; letter-spacing: 2px; color: var(--rv-soft); }
-.rv-title .rv-map { font-size: 40px; font-weight: 600; letter-spacing: -1.5px; line-height: 1.15; margin: 2px 0 4px; }
-.rv-unit-radar { margin-top: 4px; font-size: 12px; }
-.rv-title span { font-size: 12px; color: var(--rv-soft); letter-spacing: 0.5px; }
-
-.rv-camera-tools {
+/* 保留 .rv-title 节点文本供 captureVideo() 读取；仅在需要时显示实时雷达状态条，避开悬浮顶栏 */
+.rv-title {
   position: absolute;
-  z-index: 1;
-  top: 18px;
-  right: 18px;
-  display: grid;
-  overflow: hidden;
-  background: rgb(13 19 27 / 0.9);
-  border: 1px solid rgb(255 255 255 / 0.18);
-  border-radius: 4px;
+  left: var(--hud-safe-left, 380px);
+  top: 70px;
+  pointer-events: none;
 }
-.rv-scene:has(.rv-menu) .rv-camera-tools { top: 60px; }
-.rv-camera-tools button { min-height: 32px; padding: 0 10px; border: 0; background: transparent; font-size: 12px; }
-.rv-camera-tools button:focus-visible { outline-offset: -3px; }
-.rv-camera-tools button[aria-pressed="true"] { background: var(--rv-accent); color: var(--rv-bg); }
-.rv-camera-tools .rv-touch-rotate { display: none; border-bottom: 1px solid rgb(255 255 255 / 0.18); }
+.rv-title p, .rv-title .rv-map, .rv-title span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.rv-unit-radar {
+  padding: 3px 8px;
+  background: rgba(4, 12, 24, 0.8);
+  border-left: 2px solid var(--rv-accent);
+  border-top: 1px solid var(--rv-border);
+  font: 600 11px var(--rv-mono), inherit;
+  letter-spacing: 0.06em;
+  color: var(--rv-accent);
+}
+.rv-unit-radar[hidden] { display: none; }
+
+/* 桌面端由左侧画面选项操作总览与全屏，触屏单指旋转放到左下方避开底栏 */
+.rv-camera-tools {
+  display: none;
+}
 @media (any-pointer: coarse) {
-  .rv-camera-tools button, .rv .rv-fullscreen, .rv .rv-follow button { min-height: 44px; min-width: 44px; }
-  .rv-camera-tools .rv-touch-rotate { display: block; }
+  .rv-camera-tools {
+    position: absolute;
+    z-index: 2;
+    left: var(--hud-safe-left, 16px);
+    bottom: 76px;
+    display: flex;
+    background: rgba(4, 12, 24, 0.86);
+    border: 1px solid var(--rv-border);
+  }
+  .rv-camera-tools button { min-height: 40px; padding: 0 10px; border: 0; background: transparent; font-size: 12px; }
+  .rv-camera-tools button[aria-pressed="true"] { background: var(--rv-accent); color: var(--rv-bg); }
+  .rv-camera-tools button:not(.rv-touch-rotate) { display: none; }
+  .rv .rv-follow button { min-height: 40px; min-width: 40px; }
 }
 .rv:not(.rv-loaded) .rv-camera-tools, .rv-ui-hidden .rv-camera-tools, .rv-trail-mode .rv-camera-tools { display: none; }
 
-.rv-menu {
-  position: absolute;
-  top: 18px;
-  right: 18px;
-  z-index: 2;
-  max-width: calc(100% - 36px);
-}
-.rv-menu[open] { max-height: calc(100% - 36px); overflow-y: auto; }
-.rv-menu summary { margin-left: auto; display: grid; place-items: center; width: 36px; height: 34px; cursor: pointer; list-style: none; }
-.rv-menu summary::-webkit-details-marker { display: none; }
-.rv-menu summary::before { content: ""; width: 16px; height: 12px; background: linear-gradient(to bottom, currentColor 0 2px, transparent 2px 5px, currentColor 5px 7px, transparent 7px 10px, currentColor 10px); }
-.rv-menu summary, .rv-menu .rv-options { color: var(--rv-fg); background: rgb(13 19 27 / 0.96); border: 1px solid rgb(255 255 255 / 0.18); border-radius: 4px; }
-.rv:not(.rv-trail-mode) .rv-trail-back, .rv-trail-mode .rv-menu { display: none; }
-.rv-trail-action { width: 100%; text-align: left; padding: 6px 9px; background: var(--rv-surface-2); border: 1px solid var(--rv-border); border-radius: 3px; }
-.rv-trail-action:hover { border-color: var(--rv-accent); }
-.rv-menu summary:focus-visible { outline: 2px solid var(--rv-accent); }
-.rv-menu .rv-options { margin-top: 4px; width: 214px; max-width: 100%; padding: 12px; }
-.rv-options { display: grid; gap: 8px; }
-.rv-options label { display: flex; gap: 8px; align-items: center; font: inherit; cursor: pointer; }
-.rv-options input { accent-color: var(--rv-accent, #4cc2ff); margin: 0; }
+/* 选项面板（挂载于左侧总控栏 #visual-options -> #replay-options 中） */
+.rv-options { display: grid; gap: 2px; font-size: 11px; }
+.rv-options label { display: flex; gap: 7px; align-items: center; font: inherit; cursor: pointer; color: var(--rv-soft); }
+.rv-options label:hover { color: var(--rv-fg); }
+.rv-options input { accent-color: var(--rv-accent); margin: 0; }
 .rv-options .rv-option-row { justify-content: space-between; }
-.rv-options label:has(select) { border-top: 1px solid rgb(255 255 255 / 0.12); padding-top: 9px; }
-.rv-options select { font: inherit; background: #1d232c; color: #e6e9ee; border: 1px solid #46525e; padding: 3px 6px; border-radius: 3px; }
+.rv-options select {
+  font: 500 10.5px var(--rv-mono), inherit;
+  background: rgba(8, 22, 38, 0.9);
+  color: var(--rv-fg);
+  border: 1px solid var(--rv-border);
+  padding: 2px 6px;
+}
 .rv-options input[type="range"] { flex: 1; min-width: 32px; width: 64px; }
-.rv-amount { width: 4ch; text-align: right; font-variant-numeric: tabular-nums; }
-.rv:not(.rv-loaded) .rv-menu, .rv:not(.rv-loaded) .rv-team-controls,
-.rv-ui-hidden :is(.rv-title, .rv-menu, .rv-labels, .rv-footer, .rv-transport), .rv-ui-hidden .rv-scene::after { display: none; }
+.rv-amount { width: 4ch; text-align: right; font: 600 10px var(--rv-mono); font-variant-numeric: tabular-nums; color: var(--rv-fg); }
 
+.rv:not(.rv-loaded) .rv-menu, .rv:not(.rv-loaded) .rv-team-controls,
+.rv-ui-hidden :is(.rv-title, .rv-menu, .rv-labels, .rv-footer, .rv-transport) { display: none; }
+
+/* 左下方悬浮读数区（仅展示瞬时状态、6 秒击毁报幕画布、正在跟随胶囊），避开悬浮底栏 */
 .rv-footer {
   position: absolute;
-  left: 18px;
-  right: 18px;
-  bottom: 16px;
+  left: var(--hud-safe-left, 380px);
+  right: auto;
+  bottom: 74px;
+  max-width: min(540px, calc(100% - var(--hud-safe-left, 380px) - 340px));
   display: grid;
-  gap: 8px;
+  justify-items: start;
+  gap: 6px;
   pointer-events: none;
 }
-.rv-readouts { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; min-width: 0; }
+.rv-readouts { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 8px; min-width: 0; }
 .rv-team-controls { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.rv .rv-fullscreen {
-  pointer-events: auto;
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border: 1px solid rgb(255 255 255 / 0.18);
-  border-radius: 4px;
-  color: var(--rv-fg);
-  background: rgb(13 19 27 / 0.82);
-}
-.rv .rv-fullscreen:hover { border-color: var(--rv-accent); }
+.rv-team-controls:empty { display: none; }
+/* 全屏入口已统一收拢至左侧 VIS-CFG「镜头与视口」分组 */
+.rv .rv-fullscreen { display: none; }
+
 .rv-follow {
   display: flex;
   pointer-events: auto;
   align-items: center;
   gap: 8px;
   min-width: 0;
-  max-width: 60%;
-  flex: 0 0 auto;
-  padding: 3px 3px 3px 10px;
-  background: rgb(13 19 27 / 0.92);
+  max-width: 340px;
+  padding: 3px 4px 3px 9px;
+  background: rgba(4, 12, 24, 0.88);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--rv-border);
   border-left: 3px solid var(--rv-tag);
-  border-radius: 3px;
-  font-size: 12px;
+  font: 500 11.5px var(--rv-mono), inherit;
   white-space: nowrap;
 }
 .rv-follow[hidden] { display: none; }
 .rv-follow span { color: var(--rv-soft); }
-.rv-follow strong { overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
-.rv-follow button { width: 26px; height: 26px; flex: none; border: 0; border-radius: 2px; background: none; color: var(--rv-soft); font-size: 18px; }
-.rv-follow button:hover { background: rgb(255 255 255 / 0.12); color: var(--rv-fg); }
+.rv-follow strong { overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: var(--rv-fg); }
+.rv-follow button { width: 24px; height: 24px; flex: none; border: 0; background: none; color: var(--rv-soft); font-size: 16px; }
+.rv-follow button:hover { background: rgba(140, 226, 255, 0.16); color: var(--rv-fg); }
+
 .rv-legend {
   display: flex;
   pointer-events: auto;
   flex-wrap: wrap;
-  gap: 6px 16px;
-  padding: 6px 10px;
-  background: rgb(13 19 27 / 0.82);
-  border-radius: 4px;
-  font-size: 12px;
+  gap: 5px 10px;
+  padding: 5px 8px;
+  background: rgba(4, 12, 24, 0.76);
+  border: 1px solid var(--rv-border);
+  font: 500 10.5px var(--rv-mono), inherit;
   color: var(--rv-soft);
 }
 .rv-legend span { display: inline-flex; align-items: center; gap: 3px; }
 .rv-legend i { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
-.rv-legend span > i:last-of-type { margin-right: 5px; }
+.rv-legend span > i:last-of-type { margin-right: 3px; }
 .rv-legend .rv-shot i { box-shadow: 0 0 5px currentColor; }
-.rv-legend .rv-zone i { width: 9px; height: 9px; border-radius: 1px; border: 1.5px solid; background: none; }
+.rv-legend .rv-zone i { width: 8px; height: 8px; border-radius: 0; border: 1.5px solid; background: none; }
 
-.rv-caption { justify-self: end; display: block; max-width: 100%; }
+.rv-caption { justify-self: start; display: block; max-width: 100%; }
 .rv-caption[hidden] { display: none; }
-.rv-status { color: #ffcf91; font-size: 12px; }
+.rv-status { color: #ff8dc0; font: 500 11.5px var(--rv-mono), inherit; }
 .rv-status:empty { display: none; }
+
 .rv-empty {
   position: absolute;
   inset: 0;
+  padding-left: var(--hud-safe-left, 380px);
   display: grid;
   place-items: center;
-  padding: 24px;
   text-align: center;
   color: var(--rv-soft);
-  font-size: 14px;
-  line-height: 1.7;
+  font: 500 13px/1.8 var(--rv-mono), inherit;
+  letter-spacing: 0.05em;
   white-space: pre-line;
   pointer-events: none;
 }
@@ -188,119 +187,269 @@
   position: absolute;
   left: 0;
   top: 0;
-  font: 600 11px/1 var(--rv-mono);
-  letter-spacing: 1.5px;
+  font: 600 10.5px/1 var(--rv-mono);
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  text-shadow: 0 1px 3px #000, 0 0 8px rgb(0 0 0 / 0.8);
+  text-shadow: 0 0 8px currentColor, 0 1px 3px #000;
   white-space: nowrap;
 }
 .rv-zone-label[hidden] { display: none; }
+
 .rv-unit-label {
   position: absolute;
   left: 0;
   top: 0;
   padding: 4px 8px;
-  background: rgb(13 20 28 / 0.94);
+  background: rgba(4, 12, 24, 0.9);
+  border: 1px solid var(--rv-border);
   border-left: 2px solid var(--rv-tag);
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.4);
-  font-size: 12px;
+  box-shadow: 0 4px 16px rgba(0, 4, 12, 0.6);
+  font: 500 11.5px var(--rv-mono), inherit;
   color: var(--rv-soft);
   white-space: nowrap;
 }
 .rv-unit-label[hidden] { display: none; }
 .rv-unit-label b { color: var(--rv-fg); font-weight: 600; }
 
-/* ---------------------------------------------------------------- 时间轴 */
+/* ---------------------------------------------------------------- 底部悬浮 AC7 时间轴进度条 (hover inset, refs/bar_ref) */
 
 .rv-transport {
+  position: absolute;
+  bottom: var(--edge-inset-y, 16px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(1220px, calc(100% - 2 * var(--edge-inset-x, clamp(28px, 3.4vw, 60px))));
+  z-index: 14;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 18px;
-  background: var(--rv-surface);
-  border-top: 1px solid var(--rv-border);
+  gap: 10px;
+  padding: 6px 14px;
+  background: linear-gradient(180deg, rgba(4, 11, 22, 0.68), rgba(3, 9, 20, 0.84));
+  backdrop-filter: blur(9px);
+  border-top: 1px solid rgba(170, 228, 255, 0.44);
+  border-bottom: 1px solid rgba(146, 208, 242, 0.28);
+  border-left: 1px solid rgba(170, 228, 255, 0.4);
+  border-right: 1px solid rgba(170, 228, 255, 0.4);
+  box-shadow: 0 8px 28px rgba(0, 5, 16, 0.58), inset 0 1px 0 rgba(210, 242, 255, 0.09);
 }
-.rv-play { display: inline-flex; align-items: center; justify-content: center; padding: 0; width: 38px; height: 34px; flex: none; border-radius: 4px; border: 0; background: var(--rv-fg); color: var(--rv-bg) !important; font-size: 14px; }
-.rv-play svg { width: 14px; height: 14px; display: block; fill: currentColor; }
-.rv-clock { font: 500 22px var(--rv-mono); font-variant-numeric: tabular-nums; }
-.rv-end { font: 12px var(--rv-mono); color: var(--rv-muted); white-space: nowrap; }
-.rv-speed { background: var(--rv-surface-2); border: 1px solid var(--rv-border); border-radius: 4px; padding: 5px 9px; font-family: var(--rv-mono) !important; }
-.rv-volume { display: inline-flex; align-items: center; gap: 5px; color: var(--rv-soft); font-size: 12px; white-space: nowrap; }
-.rv-volume input { width: clamp(48px, 7cqw, 80px); margin: 0; accent-color: var(--rv-accent); cursor: pointer; }
-.rv-export-open, .rv-trail-back { flex: none; white-space: nowrap; background: var(--rv-surface-2); border: 1px solid var(--rv-border); border-radius: 4px; padding: 5px 9px; }
+
+.rv-play {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  width: 32px;
+  height: 28px;
+  flex: none;
+  border: 1px solid rgba(140, 226, 255, 0.46);
+  background: rgba(24, 78, 124, 0.34);
+  color: #c8f0ff !important;
+  transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+.rv-play:hover:not(:disabled) {
+  background: rgba(54, 146, 212, 0.42);
+  border-color: var(--rv-accent);
+  box-shadow: 0 0 12px rgba(82, 200, 255, 0.45);
+}
+.rv-play svg { width: 12px; height: 12px; display: block; fill: currentColor; }
+
+.rv-clock {
+  font: 600 17px/1 var(--rv-mono);
+  letter-spacing: 0.04em;
+  color: #dff4ff;
+  text-shadow: 0 0 10px rgba(82, 200, 255, 0.35);
+  font-variant-numeric: tabular-nums;
+}
+.rv-end {
+  font: 500 11px var(--rv-mono);
+  color: var(--rv-muted);
+  white-space: nowrap;
+}
+
+.rv select.rv-speed {
+  flex: none;
+  padding: 3px 8px;
+  color-scheme: dark;
+  color: var(--rv-accent);
+  background: var(--rv-surface-2);
+  border: 1px solid var(--rv-border);
+  font: 600 11px var(--rv-mono);
+  cursor: pointer;
+}
+.rv select.rv-speed:hover { border-color: var(--rv-accent); }
+
+@supports (appearance: base-select) {
+  .rv select.rv-speed, .rv-speed::picker(select) { appearance: base-select; }
+  .rv-speed::picker(select) {
+    position-area: block-start span-inline-end;
+    justify-self: start;
+    margin: 0 0 6px;
+    color: var(--rv-fg);
+    background: rgba(4, 12, 24, 0.96);
+    border: 1px solid rgba(146, 208, 242, 0.42);
+    box-shadow: 0 8px 24px rgba(0, 4, 12, 0.72);
+  }
+  .rv-speed option { padding: 5px 9px; }
+  .rv-speed option:checked { color: var(--rv-accent); }
+}
+
+.rv-volume {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--rv-soft);
+  font: 500 10.5px var(--rv-mono), inherit;
+  white-space: nowrap;
+}
+.rv-volume input {
+  width: clamp(46px, 6cqw, 74px);
+  margin: 0;
+  accent-color: var(--rv-accent);
+  cursor: pointer;
+}
+
+.rv-export-open, .rv-trail-back {
+  flex: none;
+  white-space: nowrap;
+  background: var(--rv-surface-2);
+  border: 1px solid var(--rv-border);
+  color: #cfeaff;
+  padding: 4px 10px;
+  font: 500 11px var(--rv-mono), inherit;
+  letter-spacing: 0.04em;
+}
+.rv-export-open:hover:not(:disabled), .rv-trail-back:hover:not(:disabled) {
+  border-color: var(--rv-accent);
+  color: #fff;
+  background: rgba(44, 120, 178, 0.42);
+}
 .rv:not(.rv-loaded) .rv-export-open { display: none; }
+.rv:not(.rv-trail-mode) .rv-trail-back { display: none; }
+
+/* 视频导出弹窗（AC7 深黑蓝青色风格） */
 .rv-export-dialog {
-  margin: auto; width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 24px); overflow-y: auto; box-sizing: border-box; padding: 22px;
-  color-scheme: dark; color: var(--rv-fg); background: var(--rv-surface); border: 1px solid var(--rv-border); border-radius: 6px;
-  font: 14px/1.5 var(--rv-font, system-ui, sans-serif); box-shadow: 0 12px 60px #0008;
+  margin: auto; width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 24px); overflow-y: auto; box-sizing: border-box; padding: 20px;
+  color-scheme: dark; color: var(--rv-fg); background: rgba(4, 12, 24, 0.96); border: 1px solid rgba(164, 224, 255, 0.52);
+  font: 13px/1.5 var(--rv-font, system-ui, sans-serif); box-shadow: 0 16px 60px rgba(0, 4, 14, 0.85);
 }
-.rv-export-dialog::backdrop { background: rgb(4 9 14 / 62%); }
-.rv-export-dialog form { display: grid; gap: 14px; margin: 0; }
+.rv-export-dialog::backdrop { background: rgba(2, 6, 14, 0.72); backdrop-filter: blur(4px); }
+.rv-export-dialog form { display: grid; gap: 13px; margin: 0; }
 .rv-export-dialog h3, .rv-export-dialog p { margin: 0; }
-.rv-export-dialog h3 { font-size: 18px; color: var(--rv-fg); }
-.rv-export-dialog p { color: var(--rv-soft); font-size: 13px; }
+.rv-export-dialog h3 { font: 600 15px var(--rv-mono), inherit; letter-spacing: 0.08em; color: var(--rv-accent); }
+.rv-export-dialog p { color: var(--rv-soft); font-size: 12px; }
 .rv-export-dialog fieldset { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; border: 0; }
-.rv-export-dialog label { display: grid; gap: 5px; min-width: 0; color: var(--rv-soft); font-size: 13px; }
-.rv-export-dialog input, .rv-export-dialog select { box-sizing: border-box; width: 100%; min-width: 0; height: 34px; padding: 4px 7px; background: var(--rv-surface-2); color: var(--rv-fg); border: 1px solid var(--rv-border); border-radius: 3px; }
-.rv-export-dialog progress { width: 100%; height: 6px; accent-color: #efbd95; }
+.rv-export-dialog label { display: grid; gap: 4px; min-width: 0; color: var(--rv-soft); font-size: 12px; }
+.rv-export-dialog input, .rv-export-dialog select { box-sizing: border-box; width: 100%; min-width: 0; height: 32px; padding: 4px 7px; background: var(--rv-surface-2); color: var(--rv-fg); border: 1px solid var(--rv-border); }
+.rv-export-dialog progress { width: 100%; height: 5px; accent-color: var(--rv-accent); }
 .rv-export-dialog .rv-caption-switch { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; cursor: pointer; }
-.rv-caption-switch input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var(--rv-accent); }
+.rv-export-dialog .rv-caption-switch input[type="checkbox"] { width: 15px; height: 15px; margin: 0; accent-color: var(--rv-accent); }
 .rv-export-dialog .rv-video-preview { display: block; min-width: 0; }
-.rv-video-preview canvas { display: block; width: 100%; height: auto; max-height: 36dvh; object-fit: contain; background: #000; }
+.rv-video-preview canvas { display: block; width: 100%; height: auto; max-height: 36dvh; object-fit: contain; background: #02060e; }
 .rv-preview-transport { display: flex; align-items: center; gap: 10px; padding: 4px 8px; background: var(--rv-surface-2); }
 .rv-preview-transport button { display: inline-flex; align-items: center; justify-content: center; padding: 0; width: 28px; height: 28px; border: 0; background: transparent; }
 .rv-preview-transport button svg { width: 13px; height: 13px; display: block; fill: currentColor; }
 .rv-preview-transport input[type="range"] { flex: 1; width: 0; padding: 0; height: 24px; margin: 0; accent-color: var(--rv-accent); }
 .rv-preview-transport time { font: 12px var(--rv-mono); }
 .rv-export-actions { display: flex; justify-content: flex-end; gap: 8px; }
-.rv-export-actions button, .rv-export-actions a { padding: 6px 12px; border: 1px solid var(--rv-border); border-radius: 3px; background: var(--rv-surface-2); color: var(--rv-fg); font: inherit; text-decoration: none; cursor: pointer; }
-.rv-export-actions [type=submit], .rv-export-actions a { background: #edbb95; color: #1b2024; }
-.rv-export-actions button:disabled { opacity: .5; cursor: default; }
+.rv-export-actions button, .rv-export-actions a { padding: 6px 12px; border: 1px solid var(--rv-border); background: var(--rv-surface-2); color: var(--rv-fg); font: inherit; text-decoration: none; cursor: pointer; }
+.rv-export-actions [type=submit], .rv-export-actions a { background: rgba(62, 178, 240, 0.24); border-color: var(--rv-accent); color: #e8f8ff; }
+.rv-export-actions button:disabled { opacity: .45; cursor: default; }
 .rv-export-dialog [hidden] { display: none; }
-.rv-timeline { position: relative; flex: 1; min-width: 80px; height: 38px; margin-left: 8px; }
-.rv-pins { position: absolute; inset: 0 3.5px 16px; }
-.rv-pins .rv-capture { position: absolute; z-index: 1; width: 7px; height: 7px; top: 0; transform: translateX(-50%) rotate(45deg); box-shadow: 0 0 0 1px #111a22; }
+
+/* 时间轴刻度轨、击毁热度柱与占领菱形标记（含 bar_ref 精密标尺底纹） */
+.rv-timeline { position: relative; flex: 1; min-width: 90px; height: 34px; margin-left: 4px; }
+.rv-timeline::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 5px;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(90deg, rgba(176, 228, 255, 0.42) 0 1px, transparent 1px 40px),
+    repeating-linear-gradient(90deg, rgba(132, 198, 236, 0.2) 0 1px, transparent 1px 8px);
+  background-size: 100% 5px, 100% 3px;
+  background-repeat: no-repeat;
+  background-position: 0 100%, 0 100%;
+}
+.rv-pins { position: absolute; inset: 0 3.5px 15px; }
+.rv-pins .rv-capture {
+  position: absolute;
+  z-index: 1;
+  width: 7px;
+  height: 7px;
+  top: 0;
+  transform: translateX(-50%) rotate(45deg);
+  box-shadow: 0 0 6px currentColor, 0 0 0 1px #02060e;
+}
 .rv-pins:has(.rv-death-popover) .rv-capture { pointer-events: none; }
 .rv-death-bin { position: absolute; inset-block: 0; }
 .rv-death { position: absolute; inset: 0; width: 100%; padding: 0; border: 0; background: transparent; }
-.rv-death::before { content: ""; position: absolute; bottom: 0; left: 0; width: 84%; height: var(--bar-height); background: var(--rv-heat-color, #a7c1d0); opacity: .52; }
-.rv-death:is(:hover, :focus-visible, [aria-expanded=true])::before { background: var(--rv-accent); opacity: .92; }
-.rv-death-popover { position: absolute; bottom: 100%; z-index: 3; width: min(322px, calc(100cqw - 12px)); padding: 8px; color: var(--rv-fg); background: var(--rv-surface); border: 1px solid var(--rv-border); border-radius: 4px; box-shadow: 0 4px 16px #0006; }
-.rv-death-popover strong { display: block; padding: 1px 4px 6px; font-size: 12px; font-weight: 600; }
-.rv-death-list { max-height: min(200px, 32vh); overflow: auto; overscroll-behavior: contain; }
-.rv-death-list button { display: grid; grid-template-columns: 4.2ch minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 7px; width: 100%; padding: 4px; text-align: left; background: none; border: 0; border-radius: 2px; font-size: 12px; }
-.rv-death-list button:is(:hover, :focus-visible) { background: var(--rv-surface-2); }
-.rv-death-list span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rv-death-list time { color: var(--rv-soft); font-variant-numeric: tabular-nums; }
-.rv-seek { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; margin: 0; appearance: none; background: transparent; height: 16px; cursor: pointer; }
-.rv-seek:disabled { cursor: default; }
-.rv-seek::-webkit-slider-runnable-track { height: 3px; background: linear-gradient(to right, var(--rv-seek-fill, #f2b993) var(--pct, 0%), var(--rv-seek-track, #4b5a66) var(--pct, 0%)); }
-.rv-seek::-webkit-slider-thumb { appearance: none; width: 7px; height: 17px; margin-top: -7px; background: var(--rv-seek-fill, #f5c29e); border-radius: 1px; }
-.rv-seek::-moz-range-track { height: 3px; background: var(--rv-seek-track, #4b5a66); }
-.rv-seek::-moz-range-progress { height: 3px; background: var(--rv-seek-fill, #f2b993); }
-.rv-seek::-moz-range-thumb { width: 7px; height: 17px; border: 0; background: var(--rv-seek-fill, #f5c29e); border-radius: 1px; }
-
-/* 窄容器（嵌在应用的比赛记录里）：地图名和读数缩小，图例只留玩家 */
-@container (max-width: 760px) {
-  .rv-title { left: 16px; top: 14px; }
-  .rv-title .rv-map { font-size: 26px; letter-spacing: -0.8px; }
-  .rv-menu { top: 12px; right: 12px; }
-  .rv-camera-tools { top: 12px; right: 12px; }
-  .rv-title { right: 90px; }
-  .rv-footer { left: 12px; right: 12px; bottom: 12px; }
-  .rv-legend .rv-shot, .rv-legend .rv-zone { display: none; }
-  .rv-transport { gap: 8px; padding: 8px 12px; }
-  .rv-clock { font-size: 18px; }
+.rv-death::before {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 82%;
+  height: var(--bar-height);
+  background: var(--rv-heat-color, #6dbbe0);
+  opacity: .56;
 }
-@container (max-width: 460px) {
-  .rv-transport { flex-wrap: wrap; padding-inline: 6px; gap: 5px; }
+.rv-death:is(:hover, :focus-visible, [aria-expanded=true])::before { background: var(--rv-accent); opacity: .95; }
+.rv-death-popover {
+  position: absolute;
+  bottom: 100%;
+  z-index: 3;
+  width: min(322px, calc(100cqw - 12px));
+  padding: 8px;
+  color: var(--rv-fg);
+  background: rgba(4, 12, 24, 0.95);
+  border: 1px solid rgba(154, 218, 250, 0.44);
+  box-shadow: 0 8px 24px rgba(0, 4, 12, 0.72);
+}
+.rv-death-popover strong { display: block; padding: 1px 4px 6px; font: 600 11.5px var(--rv-mono), inherit; color: var(--rv-accent); }
+.rv-death-list { max-height: min(200px, 32vh); overflow: auto; overscroll-behavior: contain; }
+.rv-death-list button { display: grid; grid-template-columns: 4.2ch minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 7px; width: 100%; padding: 4px; text-align: left; background: none; border: 0; font-size: 11.5px; }
+.rv-death-list button:is(:hover, :focus-visible) { background: rgba(70, 174, 236, 0.16); }
+.rv-death-list span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rv-death-list time { color: var(--rv-soft); font-family: var(--rv-mono); font-variant-numeric: tabular-nums; }
+
+.rv-seek { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; margin: 0; appearance: none; background: transparent; height: 15px; cursor: pointer; }
+.rv-seek:disabled { cursor: default; }
+.rv-seek::-webkit-slider-runnable-track {
+  height: 2px;
+  background: linear-gradient(to right, var(--rv-seek-fill) var(--pct, 0%), var(--rv-seek-track) var(--pct, 0%));
+}
+.rv-seek::-webkit-slider-thumb {
+  appearance: none;
+  width: 6px;
+  height: 14px;
+  margin-top: -6px;
+  background: #aeeaff;
+  box-shadow: 0 0 9px rgba(82, 200, 255, 0.85);
+}
+.rv-seek::-moz-range-track { height: 2px; background: var(--rv-seek-track); }
+.rv-seek::-moz-range-progress { height: 2px; background: var(--rv-seek-fill); }
+.rv-seek::-moz-range-thumb {
+  width: 6px;
+  height: 14px;
+  border: 0;
+  border-radius: 0;
+  background: #aeeaff;
+  box-shadow: 0 0 9px rgba(82, 200, 255, 0.85);
+}
+
+/* 窄容器响应 */
+@container (max-width: 760px) {
+  .rv-footer { left: 12px; max-width: calc(100% - 24px); bottom: 86px; }
+  .rv-legend .rv-shot, .rv-legend .rv-zone { display: none; }
+  .rv-transport { gap: 7px; padding: 6px 10px; }
+  .rv-clock { font-size: 15px; }
+}
+@container (max-width: 560px) {
+  .rv-transport { flex-wrap: wrap; padding-inline: 8px; gap: 5px; }
   .rv-volume { margin-left: auto; }
   .rv-timeline { order: 1; flex-basis: 100%; margin-left: 0; }
-  .rv-export-open, .rv-speed { padding-inline: 5px; }
-}
-
-@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
-  .rv-title { top: 12px; left: 16px; }
-  .rv-title .rv-map { font-size: 24px; letter-spacing: -0.7px; }
-  .rv-legend .rv-shot, .rv-legend .rv-zone { display: none; }
+  .rv-export-open, .rv select.rv-speed { padding-inline: 6px; }
 }

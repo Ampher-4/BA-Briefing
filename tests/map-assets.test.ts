@@ -8,7 +8,7 @@ import type { MapEntry, MapInfo } from "../src/replay/maps";
 import { heightfieldTerrain, loadBuildingTemplates } from "../src/replay/terrain";
 import { roadGeometry } from "../src/replay/roads";
 import { lightUniforms } from "../src/replay/materials";
-import { briefingTheme } from "../src/replay/theme";
+import { ac7Theme } from "../src/replay/theme";
 
 const maps = new URL("../public/maps/", import.meta.url);
 const read = (file: string) => readFile(new URL(file, maps));
@@ -81,7 +81,7 @@ test("all road meshes are indexed triangles inside the map and drape over the su
 
 test("destruction darkens only the recorded instance and keeps it available for later garrisons", async () => {
   const bytes = await read("central-village/buildings.glb");
-  const terrain = heightfieldTerrain(lightUniforms(briefingTheme), briefingTheme, {
+  const terrain = heightfieldTerrain(lightUniforms(ac7Theme), ac7Theme, {
     bounds: { xmin: 0, xmax: 9000, zmin: -9000, zmax: 0 }, segments: 2, heightAt: () => 100,
     map: new DataTexture(), templates: await loadBuildingTemplates(Uint8Array.from(bytes).buffer),
   });

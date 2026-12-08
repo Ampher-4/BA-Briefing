@@ -1,8 +1,11 @@
 // 回放渲染器：不依赖 Vue 与 Tauri。BAX 的比赛记录页和独立查看器 BA-Replay 都用 viewer.ts 的 ReplayViewer；
 // BAX 的预览页 dev/replay.html 直接调用各图层。代码在 BAX 里维护，BA-Replay 用同步脚本整目录复制。
 
+export { buildAc7Cartography, computeGridSpec, marchContours, minimapToWorld, worldToMinimap, type Ac7Cartography, type ContourMeshData, type GridSpec } from "./ac7-cartography";
+export { Ac7PostPipeline, defaultAc7PostTuning, type Ac7PostTuning, type BloomParams, type DofParams } from "./ac7-post";
 export { coverMap, loadCoverMap, TerrainClass, type CoverMap } from "./cover";
 export { EffectLayer, FLASH_SECONDS, IMPACT_SECONDS, PULSE_SECONDS } from "./effects";
+export { loadCaptionIcons, resolveUnitIcon, type UnitIconRect } from "./kill-feed";
 export {
   modelScale, modelSpecs, projectileKinds, projectileModelKinds, unitModel, unitModelKinds,
   type ModelKind, type ModelSpec, type ProjectileKind, type UnitModel,
@@ -17,7 +20,7 @@ export {
 } from "./scene";
 export { ReplayStage } from "./stage";
 export { glbTerrain, heightfieldTerrain, type Bounds, type BuildingBox, type BuildingFootprint, type ReplayTerrain } from "./terrain";
-export { assignPlayerStyles, briefingTheme, playerLabels, replayThemes, thermalTheme, type PlayerStyle, type ReplayTheme } from "./theme";
+export { ac7Theme, assignPlayerStyles, playerLabels, replayThemes, type PlayerStyle, type ReplayTheme } from "./theme";
 export { smoothTrack } from "./tracks";
 export { appendTrail, TrailLayer } from "./trails";
 export { isAirborneType, maxSpeedOf, modelKindOf, roleKindOf, UnitType, type UnitVariant } from "./unit-kinds";

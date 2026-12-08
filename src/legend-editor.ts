@@ -8,7 +8,7 @@ const owners = ["neutral", "alpha", "bravo"] as const;
 const ownerNames = { neutral: "中立", alpha: "Alpha", bravo: "Bravo" };
 
 /** 网页专用。编辑器挂在图例外，查看器重绘色点时保持打开状态与键盘焦点。 */
-export function mountLegendEditor(viewer: ReplayViewer, initial: ReplayTheme, onChange: () => void) {
+export function mountLegendEditor(viewer: ReplayViewer, initial: ReplayTheme, onChange: () => void, slot?: HTMLElement) {
   const legend = viewer.root.querySelector<HTMLElement>(".rv-legend")!;
   const trigger = document.createElement("button");
   trigger.type = "button";
@@ -17,8 +17,13 @@ export function mountLegendEditor(viewer: ReplayViewer, initial: ReplayTheme, on
   bindAttribute(trigger, "aria-label", () => t("编辑回放配色"));
   bindAttribute(legend, "data-edit", () => t("编辑"));
   trigger.setAttribute("aria-haspopup", "dialog");
-  legend.replaceWith(trigger);
-  trigger.append(legend);
+  if (slot) {
+    slot.replaceChildren(trigger);
+    trigger.append(legend);
+  } else {
+    legend.replaceWith(trigger);
+    trigger.append(legend);
+  }
 
   const panel = document.createElement("section");
   panel.className = "legend-editor";
@@ -116,8 +121,17 @@ export function mountLegendEditor(viewer: ReplayViewer, initial: ReplayTheme, on
   function position() {
     if (!panel.matches(":popover-open")) return;
     const anchor = trigger.getBoundingClientRect();
-    panel.style.left = Math.max(8, Math.min(innerWidth - panel.offsetWidth - 8, anchor.left)) + "px";
-    panel.style.top = Math.max(8, Math.min(innerHeight - panel.offsetHeight - 8, anchor.top - panel.offsetHeight - 6)) + "px";
+    const dockRight = trigger.closest<HTMLElement>("#left-dock")?.getBoundingClientRect().right ?? anchor.right;
+    const rightEdge = Math.max(anchor.right, dockRight);
+    const w = panel.offsetWidth;
+    const h = panel.offsetHeight;
+    const fitsRight = rightEdge + w + 20 <= innerWidth;
+    const left = fitsRight ? rightEdge + 12 : Math.max(8, Math.min(innerWidth - w - 8, anchor.left));
+    const top = fitsRight
+      ? Math.max(66, Math.min(innerHeight - h - 74, anchor.top - 16))
+      : Math.max(8, Math.min(innerHeight - h - 8, anchor.top - h - 6));
+    panel.style.left = `${left}px`;
+    panel.style.top = `${top}px`;
   }
   panel.addEventListener("beforetoggle", event => {
     if ((event as ToggleEvent).newState === "open") { render(); requestAnimationFrame(position); }

@@ -2,22 +2,31 @@
 
 BA-Briefing 是一个没有后端的静态页面。用户选中的回放压缩包在浏览器里解压、解码、整理成场景，交给 three.js 渲染器播放。
 
-```text
-fight_<编号>.replay.zip
-   │  File → ArrayBuffer（转交给 Worker，不复制）
-   ▼
-src/import/worker.ts ── archive.ts  按 manifest.json 取出四个文件，先核对大小再解压
-   │                    scene.ts    解码数据流，整理成 SceneFile
-   │                    wire.ts     线格式：变长整数、字段、数据包
-   │                    tables.ts / variants.ts  单位与弹药表、改型名称
-   ▼  SceneFile（结构化克隆传回主线程）
-src/main.ts ── 右侧栏（导入、对局、回放选项、选中单位）
-   ▼
-src/replay/viewer.ts  ReplayViewer：地图、单位、轨迹、射弹、目标区、时间轴
-   │  按 SceneFile.map（游戏场景名）在 maps/index.json 里找地图
-   ▼
-public/maps/<地图>/   map.json、minimap.jpg、terrain-heights.bin、terrain-classes.png，Airbase 用 terrain.glb，其余地图用 buildings.glb 加载建筑实例
-```
+## 1. 文件导入与内部数据
+
+![回放导入架构图。本地 ZIP 经后台线程转换为 SceneFile，展示对局的 JSON 可直接反序列化为 SceneFile，查看器再转换出内存结构 ReplayScene。](replay-architecture.svg)
+
+`SceneFile` 是导入器和播放器约定的对局数据格式。Worker 是浏览器的后台线程，解包后按实体编号把位置、出生、移除和其他事件汇总为 `SceneFile`，再通过消息传回主线程。主线程用 `prepareScene()` 整理轨迹和索引，并按场景名加载地图。[解包](../src/import/archive.ts) · [组装对局](../src/import/scene.ts) · [载入查看器](../src/replay/viewer.ts)
+
+## 2. 播放与任意时刻跳转
+
+![播放架构图。逐帧推进时间和直接跳转都更新当前时间 t。播放器按 t 查询轨迹和事件，再更新图层。](playback-architecture.svg)
+
+正常播放时，查看器用相邻两帧的时间差推进对局时钟。跳转时，`seek()` 直接设定目标时刻并请求重绘。两条路径共用 `drawAt(t)`。轨迹位置按相邻采样插值，血量和雷达开关等状态取已生效的最近一条记录。[播放与跳转](../src/replay/viewer.ts) · [轨迹插值](../src/replay/scene.ts) · [状态读数](../src/replay/unit-status.ts)
+
+## 3. 交互与可视化
+
+![交互架构图。点击位置与当前帧的单位位置用来确定单位 ID。用户操作更新查看器和相机状态，再绘制三维画面、页面读数与 Canvas 叠层。](interaction-architecture.svg)
+
+点选时，程序把候选单位投影到屏幕上，再比较它和指针的像素距离。侧栏用选中的单位 ID 和当前时间查询读数。摄像机转动时，对局时间可以保持在原处，由新的相机参数决定单位出现在哪些屏幕像素上。[点选](../src/replay/unit-layer.ts) · [镜头操作](../src/replay/stage-controls.ts) · [侧栏刷新](../src/main.ts)
+
+## 4. 主题切换与显示
+
+![主题切换架构图。选择器从主题列表获取配置，图例编辑器合并用户配色，查看器将结果应用到场景。CSS 同时为网页控件提供独立的样式。](theme-architecture.svg)
+
+同一主题 ID 同时用于下拉选择、浏览器存储和制作配方。图例编辑器按主题与对局读取手动配色。三维图层由查看器显式接收主题，顶栏和侧栏通过 CSS 变量取色。视频导出复用三维渲染，再用 Canvas 绘制标题和标记。[主题配置](../src/replay/theme.ts) · [手动配色](../src/legend-editor.ts) · [页面样式](../src/style.css) · [查看器样式](../src/replay/viewer.css)
+
+在仓库根目录运行 `python scripts/draw-architecture.py` 即可重新生成四张图。脚本使用 Python 标准库。[绘图脚本](../scripts/draw-architecture.py)
 
 ## 目录
 

@@ -56,6 +56,7 @@ export interface ReplayTerrain {
   setCover(cover: CoverMap | null): void;
   readonly cover: CoverMap | null;
   setTheme(theme: ReplayTheme): void;
+  setLampColor(hex: number): void;
   dispose(): void;
 }
 
@@ -370,6 +371,7 @@ function finishTerrain(
       ground.setCover(next?.texture ?? null, next?.uv);
     },
     setTheme(t) { current = t; ground.setTheme(t); houses.setTheme(t); },
+    setLampColor(hex) { ground.setLampColor(hex); },
     dispose() {
       for (const o of owned) o.dispose();
       set.dispose();

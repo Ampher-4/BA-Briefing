@@ -1,0 +1,269 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1420 980" width="1420" height="980" role="img" aria-labelledby="title description">
+  <title id="title">02 正常播放与任意时刻跳转的统一原理</title>
+  <desc id="description">播放与跳转只修改标量时间 t；渲染管线按 t 无状态查询轨迹与事件，不依赖上一帧历史，实现瞬间跳转、倒放与逐帧导出。</desc>
+  <defs>
+    <filter id="shadow" x="-4%" y="-6%" width="108%" height="116%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0f172a" flood-opacity="0.07" />
+    </filter>
+    <marker id="arrow-flow" viewBox="0 0 10 8" refX="8.8" refY="4" markerWidth="8.5" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0.5 L9.5 4 L0 7.5 L2.2 4 Z" fill="#334155" />
+    </marker>
+    <marker id="arrow-dep" viewBox="0 0 10 8" refX="8.8" refY="4" markerWidth="8.5" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0.5 L9.5 4 L0 7.5 L2.2 4 Z" fill="#2563eb" />
+    </marker>
+    <marker id="arrow-repr" viewBox="0 0 10 8" refX="8.8" refY="4" markerWidth="8.5" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0.5 L9.5 4 L0 7.5 L2.2 4 Z" fill="#6d28d9" />
+    </marker>
+    <marker id="arrow-event" viewBox="0 0 10 8" refX="8.8" refY="4" markerWidth="8.5" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0.5 L9.5 4 L0 7.5 L2.2 4 Z" fill="#0f766e" />
+    </marker>
+    <marker id="arrow-warn" viewBox="0 0 10 8" refX="8.8" refY="4" markerWidth="8.5" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0.5 L9.5 4 L0 7.5 L2.2 4 Z" fill="#dc2626" />
+    </marker>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#cbd5e1" opacity="0.45" />
+    </pattern>
+  </defs>
+  <rect width="1420" height="980" fill="#f8fafc" />
+  <rect width="1420" height="980" fill="url(#dots)" />
+  <rect x="0" y="0" width="1420" height="96" fill="#0f172a" />
+  <rect x="28" y="22" width="48" height="48" rx="10" fill="#2563eb" />
+  <text x="52" y="53" fill="#ffffff" font-size="22" font-family="'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace" font-weight="700" text-anchor="middle">02</text>
+  <text x="92" y="44" fill="#f8fafc" font-size="25" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="700">正常播放与任意时刻跳转的统一原理</text>
+  <text x="92" y="72" fill="#cbd5e1" font-size="14.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">播放与跳转只修改标量时间 t；渲染管线按 t 无状态查询轨迹与事件，不依赖上一帧历史，实现瞬间跳转、倒放与逐帧导出。</text>
+  <g id="zones">
+    <rect x="28" y="174" width="1364" height="150" rx="12" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="7 4" />
+    <rect x="42" y="162" width="257.49999999999994" height="24" rx="6" fill="#334155" />
+    <text x="55" y="178.5" fill="#ffffff" font-size="12.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="700">时钟驱动层 · 两条入口收敛到同一标量 t</text>
+    <text x="1012.4" y="192" fill="#64748b" font-size="11.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="500">ReplayStage 按需渲染：静止时 0 帧绘制，仅在 invalidate() 后绘制</text>
+    <rect x="28" y="366" width="1364" height="314" rx="12" fill="#eff6ff" stroke="#60a5fa" stroke-width="1.5" stroke-dasharray="7 4" />
+    <rect x="42" y="354" width="372.24999999999966" height="24" rx="6" fill="#1d4ed8" />
+    <text x="55" y="370.5" fill="#ffffff" font-size="12.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="700">无状态时间取样引擎 · drawAt(t) → MatchPlayback.draw(t)</text>
+    <text x="1073.8" y="384" fill="#64748b" font-size="11.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="500">所有对象状态均为 f(t) 纯函数计算，与到达 t 的路径无关</text>
+    <rect x="28" y="720" width="1364" height="206" rx="12" fill="#ecfdf5" stroke="#34d399" stroke-width="1.5" stroke-dasharray="7 4" />
+    <rect x="42" y="708" width="324.49999999999983" height="24" rx="6" fill="#047857" />
+    <text x="55" y="724.5" fill="#ffffff" font-size="12.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="700">帧级批处理提交与渲染输出 (Three.js + Web Audio)</text>
+    <text x="1101.2" y="738" fill="#64748b" font-size="11.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="500">每帧 begin() → add…() → end() 合并提交 GPU 缓冲区</text>
+  </g>
+  <g id="edges">
+    <path d="M432.0 253.0 L545.0 253.0" fill="none" stroke="#334155" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-flow)" />
+    <path d="M985.0 253.0 L870.0 253.0" fill="none" stroke="#334155" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-flow)" />
+    <path d="M707.5 306.0 L707.5 396.0" fill="none" stroke="#334155" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-flow)" />
+    <path d="M382.0 455.0 L470.0 455.0" fill="none" stroke="#2563eb" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-dep)" stroke-dasharray="6 4" />
+    <path d="M1038.0 455.0 L950.0 455.0" fill="none" stroke="#2563eb" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-dep)" stroke-dasharray="6 4" />
+    <path d="M590.0 514.0 L590.0 536.0 L256.0 536.0 L256.0 558.0" fill="none" stroke="#2563eb" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-dep)" stroke-dasharray="6 4" />
+    <path d="M710.0 514.0 L710.0 558.0" fill="none" stroke="#2563eb" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-dep)" stroke-dasharray="6 4" />
+    <path d="M830.0 514.0 L830.0 536.0 L1164.0 536.0 L1164.0 558.0" fill="none" stroke="#2563eb" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-dep)" stroke-dasharray="6 4" />
+    <path d="M256.0 662.0 L256.0 694.0 L275.0 694.0 L275.0 756.0" fill="none" stroke="#334155" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-flow)" />
+    <path d="M498.0 829.0 L618.0 829.0" fill="none" stroke="#334155" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-flow)" />
+    <path d="M242.0 306.0 L242.0 344.0 L1380.0 344.0 L1380.0 700.0 L1214.0 700.0 L1214.0 756.0" fill="none" stroke="#0f766e" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-event)" stroke-dasharray="5 4" />
+  </g>
+  <g id="cards">
+    <g filter="url(#shadow)">
+      <rect x="52" y="200" width="380" height="106" rx="9" fill="#ffffff" stroke="#99f6e4" stroke-width="1.4" />
+      <path d="M61 200.7 H423 Q431.3 200.7 431.3 209 V234 H52.7 V209 Q52.7 200.7 61 200.7 Z" fill="#f0fdfa" />
+      <rect x="53" y="208" width="4.5" height="90" rx="2.2" fill="#0f766e" />
+      <rect x="365.15999999999997" y="208" width="56.84" height="19" rx="9.5" fill="#ccfbf1" />
+      <text x="393.6" y="221" fill="#115e59" font-size="10.5" font-family="'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace" font-weight="700" text-anchor="middle">MODULE</text>
+      <text x="68" y="223.5" fill="#0f172a" font-size="15.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="700">正常播放 · rAF 连续帧循环</text>
+      <line x1="66" y1="234" x2="420" y2="234" stroke="#e2e8f0" stroke-width="1" />
+      <text x="68" y="253" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">setPlaying(true) 开启 stage.setAnimating(true)</text>
+      <text x="68" y="272" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">每帧按真实帧间隔推进：t += Δt × speed</text>
+      <text x="68" y="295" fill="#64748b" font-size="11.5" font-family="'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace" font-weight="500">stage.ts · viewer.ts · frame(now)</text>
+    </g>
+    <g filter="url(#shadow)">
+      <rect x="545" y="200" width="325" height="106" rx="9" fill="#ffffff" stroke="#93c5fd" stroke-width="1.4" />
+      <path d="M554 200.7 H861 Q869.3 200.7 869.3 209 V234 H545.7 V209 Q545.7 200.7 554 200.7 Z" fill="#eff6ff" />
+      <rect x="546" y="208" width="4.5" height="90" rx="2.2" fill="#1d4ed8" />
+      <rect x="814" y="208" width="46" height="19" rx="9.5" fill="#dbeafe" />
+      <text x="837.0" y="221" fill="#1e40af" font-size="10.5" font-family="'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace" font-weight="700" text-anchor="middle">DATA</text>
+      <text x="561" y="223.5" fill="#0f172a" font-size="15.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="700">核心时钟状态 t</text>
+      <line x1="559" y1="234" x2="858" y2="234" stroke="#e2e8f0" stroke-width="1" />
+      <text x="561" y="253" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">当前对局秒数：t ∈ [0, scene.duration]</text>
+      <text x="561" y="272" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">伴随状态：playing / speed / lastTick</text>
+      <text x="561" y="295" fill="#64748b" font-size="11.5" font-family="'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace" font-weight="500">ReplayViewer.t · src/replay/viewer.ts</text>
+    </g>
+    <g filter="url(#shadow)">
+      <rect x="985" y="200" width="383" height="106" rx="9" fill="#ffffff" stroke="#99f6e4" stroke-width="1.4" />
+      <path d="M994 200.7 H1359 Q1367.3 200.7 1367.3 209 V234 H985.7 V209 Q985.7 200.7 994 200.7 Z" fill="#f0fdfa" />
+      <rect x="986" y="208" width="4.5" height="90" rx="2.2" fill="#0f766e" />
+      <rect x="1301.16" y="208" width="56.84" height="19" rx="9.5" fill="#ccfbf1" />
+      <text x="1329.6" y="221" fill="#115e59" font-size="10.5" font-family="'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace" font-weight="700" text-anchor="middle">MODULE</text>
+      <text x="1001" y="223.5" fill="#0f172a" font-size="15.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="700">任意时刻跳转 · seek(seconds)</text>
+      <line x1="999" y1="234" x2="1356" y2="234" stroke="#e2e8f0" stroke-width="1" />
+      <text x="1001" y="253" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">拖动时间轴滑块 / ← → 键 (±5s) / 点击击毁条</text>
+      <text x="1001" y="272" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">立即 audio.stop()，钳位写入 t 并调用 invalidate()</text>
+      <text x="1001" y="295" fill="#64748b" font-size="11.5" font-family="'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace" font-weight="500">viewer.ts · ReplayViewer.seek()</text>
+    </g>
+    <g filter="url(#shadow)">
+      <rect x="52" y="396" width="330" height="118" rx="9" fill="#ffffff" stroke="#93c5fd" stroke-width="1.4" />
+      <path d="M61 396.7 H373 Q381.3 396.7 381.3 405 V430 H52.7 V405 Q52.7 396.7 61 396.7 Z" fill="#eff6ff" />
+      <rect x="53" y="404" width="4.5" height="102" rx="2.2" fill="#1d4ed8" />
+      <rect x="326" y="404" width="46" height="19" rx="9.5" fill="#dbeafe" />
+      <text x="349.0" y="417" fill="#1e40af" font-size="10.5" font-family="'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace" font-weight="700" text-anchor="middle">DATA</text>
+      <text x="68" y="419.5" fill="#0f172a" font-size="15.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="700">只读时序库 ReplayScene</text>
+      <line x1="66" y1="430" x2="370" y2="430" stroke="#e2e8f0" stroke-width="1" />
+      <text x="68" y="449" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">单位轨迹 Float32Array + 瞬移断点 breaks</text>
+      <text x="68" y="468" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">按时间有序的 status / radar / shots / deaths</text>
+      <text x="68" y="487" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">目标区易手序列 control[] 与补给记录</text>
+      <text x="68" y="503" fill="#64748b" font-size="11.5" font-family="'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace" font-weight="500">src/replay/scene.ts</text>
+    </g>
+    <g filter="url(#shadow)">
+      <rect x="470" y="396" width="480" height="118" rx="9" fill="#ffffff" stroke="#99f6e4" stroke-width="1.4" />
+      <path d="M479 396.7 H941 Q949.3 396.7 949.3 405 V430 H470.7 V405 Q470.7 396.7 479 396.7 Z" fill="#f0fdfa" />
+      <rect x="471" y="404" width="4.5" height="102" rx="2.2" fill="#0f766e" />
+      <rect x="883.16" y="404" width="56.84" height="19" rx="9.5" fill="#ccfbf1" />
+      <text x="911.6" y="417" fill="#115e59" font-size="10.5" font-family="'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace" font-weight="700" text-anchor="middle">MODULE</text>
+      <text x="486" y="419.5" fill="#0f172a" font-size="15.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="700">帧状态装配器 MatchPlayback.draw(t)</text>
+      <line x1="484" y1="430" x2="938" y2="430" stroke="#e2e8f0" stroke-width="1" />
+      <text x="486" y="449" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">遍历单位与事件，结合当前相机像素尺度 worldPerPixel</text>
+      <text x="486" y="468" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">把 t 时刻可见的单位、尾迹、弹道、特效、归属写入各图层</text>
+      <text x="486" y="487" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">同时供实时播放与视频导出 captureVideo() 共用</text>
+      <text x="486" y="503" fill="#64748b" font-size="11.5" font-family="'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace" font-weight="500">src/replay/playback.ts · draw()</text>
+    </g>
+    <g filter="url(#shadow)">
+      <rect x="1038" y="396" width="330" height="118" rx="9" fill="#ffffff" stroke="#99f6e4" stroke-width="1.4" />
+      <path d="M1047 396.7 H1359 Q1367.3 396.7 1367.3 405 V430 H1038.7 V405 Q1038.7 396.7 1047 396.7 Z" fill="#f0fdfa" />
+      <rect x="1039" y="404" width="4.5" height="102" rx="2.2" fill="#0f766e" />
+      <rect x="1301.16" y="404" width="56.84" height="19" rx="9.5" fill="#ccfbf1" />
+      <text x="1329.6" y="417" fill="#115e59" font-size="10.5" font-family="'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace" font-weight="700" text-anchor="middle">MODULE</text>
+      <text x="1054" y="419.5" fill="#0f172a" font-size="15.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="700">地形与建筑查询 ReplayTerrain</text>
+      <line x1="1052" y1="430" x2="1356" y2="430" stroke="#e2e8f0" stroke-width="1" />
+      <text x="1054" y="449" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">height(x, z) 双线性采样地表高程（贴地）</text>
+      <text x="1054" y="468" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">sampleBuildings(t) 摧毁变暗 / buildingAt() 驻守</text>
+      <text x="1054" y="487" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">cover.forest(x, z) 判定林地隐蔽与闪烁</text>
+      <text x="1054" y="503" fill="#64748b" font-size="11.5" font-family="'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace" font-weight="500">src/replay/terrain.ts</text>
+    </g>
+    <g filter="url(#shadow)">
+      <rect x="52" y="558" width="408" height="104" rx="9" fill="#ffffff" stroke="#99f6e4" stroke-width="1.4" />
+      <path d="M61 558.7 H451 Q459.3 558.7 459.3 567 V592 H52.7 V567 Q52.7 558.7 61 558.7 Z" fill="#f0fdfa" />
+      <rect x="53" y="566" width="4.5" height="88" rx="2.2" fill="#0f766e" />
+      <rect x="394.84000000000003" y="566" width="55.16" height="19" rx="9.5" fill="#ccfbf1" />
+      <text x="422.4" y="579" fill="#115e59" font-size="10.5" font-family="'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace" font-weight="700" text-anchor="middle">O(log N)</text>
+      <text x="68" y="581.5" fill="#0f172a" font-size="15.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="700">① 连续量插值（位置 / 朝向）</text>
+      <line x1="66" y1="592" x2="448" y2="592" stroke="#e2e8f0" stroke-width="1" />
+      <text x="68" y="611" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">upper() 二分找相邻采样做线性插值 sampleTrack()</text>
+      <text x="68" y="630" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">heading() 回看位移算朝向；遇到 breaks[] 截断尾迹</text>
+      <text x="68" y="651" fill="#64748b" font-size="11.5" font-family="'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace" font-weight="500">scene.ts · sampleTrack() / lastBreak()</text>
+    </g>
+    <g filter="url(#shadow)">
+      <rect x="506" y="558" width="408" height="104" rx="9" fill="#ffffff" stroke="#99f6e4" stroke-width="1.4" />
+      <path d="M515 558.7 H905 Q913.3 558.7 913.3 567 V592 H506.7 V567 Q506.7 558.7 515 558.7 Z" fill="#f0fdfa" />
+      <rect x="507" y="566" width="4.5" height="88" rx="2.2" fill="#0f766e" />
+      <rect x="848.84" y="566" width="55.16" height="19" rx="9.5" fill="#ccfbf1" />
+      <text x="876.4" y="579" fill="#115e59" font-size="10.5" font-family="'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace" font-weight="700" text-anchor="middle">O(log N)</text>
+      <text x="522" y="581.5" fill="#0f172a" font-size="15.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="700">② 离散状态快照（血量 / 雷达 / 归属）</text>
+      <line x1="520" y1="592" x2="902" y2="592" stroke="#e2e8f0" stroke-width="1" />
+      <text x="522" y="611" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">unitPhase(u, t) 判未出生 / 存活 / 乘车 / 残骸 / 离场</text>
+      <text x="522" y="630" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">latestSample() 二分取 ≤ t 的最近一条实录值</text>
+      <text x="522" y="651" fill="#64748b" font-size="11.5" font-family="'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace" font-weight="500">unit-status.ts · scene.ts · playback.ts</text>
+    </g>
+    <g filter="url(#shadow)">
+      <rect x="960" y="558" width="408" height="104" rx="9" fill="#ffffff" stroke="#99f6e4" stroke-width="1.4" />
+      <path d="M969 558.7 H1359 Q1367.3 558.7 1367.3 567 V592 H960.7 V567 Q960.7 558.7 969 558.7 Z" fill="#f0fdfa" />
+      <rect x="961" y="566" width="4.5" height="88" rx="2.2" fill="#0f766e" />
+      <rect x="1283.52" y="566" width="74.48" height="19" rx="9.5" fill="#ccfbf1" />
+      <text x="1320.8" y="579" fill="#115e59" font-size="10.5" font-family="'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace" font-weight="700" text-anchor="middle">O(log N + k)</text>
+      <text x="976" y="581.5" fill="#0f172a" font-size="15.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="700">③ 瞬时事件时间窗（开火 / 击毁波纹）</text>
+      <line x1="974" y1="592" x2="1356" y2="592" stroke="#e2e8f0" stroke-width="1" />
+      <text x="976" y="611" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">lowerBound(list, t - WINDOW) 仅扫描最近数秒</text>
+      <text x="976" y="630" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">shotFlight() 按初速缓存推算弹道，避免全表遍历</text>
+      <text x="976" y="651" fill="#64748b" font-size="11.5" font-family="'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace" font-weight="500">playback.ts · drawShots() / drawMissiles()</text>
+    </g>
+    <g filter="url(#shadow)">
+      <rect x="52" y="756" width="446" height="146" rx="9" fill="#ffffff" stroke="#99f6e4" stroke-width="1.4" />
+      <path d="M61 756.7 H489 Q497.3 756.7 497.3 765 V790 H52.7 V765 Q52.7 756.7 61 756.7 Z" fill="#f0fdfa" />
+      <rect x="53" y="764" width="4.5" height="130" rx="2.2" fill="#0f766e" />
+      <rect x="431.15999999999997" y="764" width="56.84" height="19" rx="9.5" fill="#ccfbf1" />
+      <text x="459.6" y="777" fill="#115e59" font-size="10.5" font-family="'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace" font-weight="700" text-anchor="middle">MODULE</text>
+      <text x="68" y="779.5" fill="#0f172a" font-size="15.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="700">三维批处理图层 (begin → add… → end)</text>
+      <line x1="66" y1="790" x2="486" y2="790" stroke="#e2e8f0" stroke-width="1" />
+      <text x="68" y="809" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">• UnitLayer：按兵种分组 InstancedMesh，批量上传矩阵</text>
+      <text x="68" y="828" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">• TrailLayer：近期轨迹带 · ProjectileLayer：导弹/炮弹</text>
+      <text x="68" y="847" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">• EffectLayer：开火闪光/落点/击毁波纹</text>
+      <text x="68" y="866" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">• ObjectiveLayer：目标区边界 · SupplyLayer：补给堆</text>
+      <text x="68" y="891" fill="#64748b" font-size="11.5" font-family="'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace" font-weight="500">unit-layer.ts · trails.ts · projectiles.ts · effects.ts</text>
+    </g>
+    <g filter="url(#shadow)">
+      <rect x="618" y="756" width="362" height="146" rx="9" fill="#ffffff" stroke="#6ee7b7" stroke-width="1.4" />
+      <path d="M627 756.7 H971 Q979.3 756.7 979.3 765 V790 H618.7 V765 Q618.7 756.7 627 756.7 Z" fill="#ecfdf5" />
+      <rect x="619" y="764" width="4.5" height="130" rx="2.2" fill="#047857" />
+      <rect x="913.16" y="764" width="56.84" height="19" rx="9.5" fill="#d1fae5" />
+      <text x="941.6" y="777" fill="#065f46" font-size="10.5" font-family="'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace" font-weight="700" text-anchor="middle">OUTPUT</text>
+      <text x="634" y="779.5" fill="#0f172a" font-size="15.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="700">WebGL 帧渲染 ReplayStage</text>
+      <line x1="632" y1="790" x2="968" y2="790" stroke="#e2e8f0" stroke-width="1" />
+      <text x="634" y="809" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">按需执行 renderer.render(scene, camera)</text>
+      <text x="634" y="828" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">（开启景深时走 TiltShift 后处理管线）</text>
+      <text x="634" y="847" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">渲染后回调 afterFrame() 同步进度条与侧栏</text>
+      <text x="634" y="891" fill="#64748b" font-size="11.5" font-family="'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace" font-weight="500">src/replay/stage.ts · three.js</text>
+    </g>
+    <g filter="url(#shadow)">
+      <rect x="1060" y="756" width="308" height="146" rx="9" fill="#ffffff" stroke="#99f6e4" stroke-width="1.4" />
+      <path d="M1069 756.7 H1359 Q1367.3 756.7 1367.3 765 V790 H1060.7 V765 Q1060.7 756.7 1069 756.7 Z" fill="#f0fdfa" />
+      <rect x="1061" y="764" width="4.5" height="130" rx="2.2" fill="#0f766e" />
+      <rect x="1301.16" y="764" width="56.84" height="19" rx="9.5" fill="#ccfbf1" />
+      <text x="1329.6" y="777" fill="#115e59" font-size="10.5" font-family="'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace" font-weight="700" text-anchor="middle">MODULE</text>
+      <text x="1076" y="779.5" fill="#0f172a" font-size="15.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="700">空间音效步进 ReplayAudio</text>
+      <line x1="1074" y1="790" x2="1356" y2="790" stroke="#e2e8f0" stroke-width="1" />
+      <text x="1076" y="809" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">仅正常播放且帧间隔 &lt; 900ms 时触发</text>
+      <text x="1076" y="828" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">扫描 [from, t] 区间开火/爆炸事件</text>
+      <text x="1076" y="847" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">seek() 或暂停时立即 stop() 防爆音</text>
+      <text x="1076" y="891" fill="#64748b" font-size="11.5" font-family="'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace" font-weight="500">sound.ts · sound-events.ts</text>
+    </g>
+  </g>
+  <g id="edge-labels">
+    <rect x="445.2" y="235.0" width="86.6" height="36" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1.2" />
+    <text x="488.5" y="249.0" fill="#1e293b" font-size="11.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="700" text-anchor="middle">«增量推进»</text>
+    <text x="488.5" y="264.5" fill="#334155" font-size="10.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400" text-anchor="middle">+ Δt × speed</text>
+    <rect x="887.3" y="235.0" width="80.4" height="36" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1.2" />
+    <text x="927.5" y="249.0" fill="#1e293b" font-size="11.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="700" text-anchor="middle">«直接覆写»</text>
+    <text x="927.5" y="264.5" fill="#334155" font-size="10.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400" text-anchor="middle">t = target</text>
+    <rect x="624.3" y="340.0" width="166.3" height="22" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1.2" />
+    <text x="707.5" y="355.2" fill="#1e293b" font-size="11.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="600" text-anchor="middle">«驱动每帧取样» drawAt(t)</text>
+    <rect x="385.8" y="444.0" width="80.4" height="22" rx="6" fill="#ffffff" stroke="#93c5fd" stroke-width="1.2" />
+    <text x="426.0" y="459.2" fill="#1d4ed8" font-size="11.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="600" text-anchor="middle">«只读数据»</text>
+    <rect x="950.4" y="444.0" width="87.1" height="22" rx="6" fill="#ffffff" stroke="#93c5fd" stroke-width="1.2" />
+    <text x="994.0" y="459.2" fill="#1d4ed8" font-size="11.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="600" text-anchor="middle">«高度/驻守»</text>
+    <rect x="317.6" y="525.0" width="104.9" height="22" rx="6" fill="#ffffff" stroke="#93c5fd" stroke-width="1.2" />
+    <text x="370" y="540.2" fill="#1d4ed8" font-size="11.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="600" text-anchor="middle">«调用取样规则»</text>
+    <rect x="682.0" y="525.0" width="55.9" height="22" rx="6" fill="#ffffff" stroke="#93c5fd" stroke-width="1.2" />
+    <text x="710.0" y="540.2" fill="#1d4ed8" font-size="11.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="600" text-anchor="middle">«调用»</text>
+    <rect x="973.7" y="525.0" width="92.6" height="22" rx="6" fill="#ffffff" stroke="#93c5fd" stroke-width="1.2" />
+    <text x="1020" y="540.2" fill="#1d4ed8" font-size="11.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="600" text-anchor="middle">«调用窗扫描»</text>
+    <rect x="408.0" y="683.0" width="294.0" height="22" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1.2" />
+    <text x="555" y="698.2" fill="#1e293b" font-size="11.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="600" text-anchor="middle">«写入本帧实例数据» units/trails/effects.add()</text>
+    <rect x="509.4" y="811.0" width="97.2" height="36" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1.2" />
+    <text x="558.0" y="825.0" fill="#1e293b" font-size="11.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="700" text-anchor="middle">«GPU 绘制»</text>
+    <text x="558.0" y="840.5" fill="#334155" font-size="10.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400" text-anchor="middle">InstancedMesh</text>
+    <rect x="1043.8" y="689.0" width="232.3" height="22" rx="6" fill="#ffffff" stroke="#5eead4" stroke-width="1.2" />
+    <text x="1160" y="704.2" fill="#115e59" font-size="11.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="600" text-anchor="middle">«仅正常播放触发» audio.tick(from, t)</text>
+  </g>
+  <g id="chrome">
+    <rect x="28" y="108" width="1364" height="40" rx="8" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+    <text x="44" y="132.5" fill="#64748b" font-size="12.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="700">节点:</text>
+    <rect x="88" y="119" width="10" height="18" rx="2.5" fill="#1d4ed8" />
+    <text x="103" y="132.5" fill="#334155" font-size="12.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="500">数据格式</text>
+    <rect x="172.0" y="119" width="10" height="18" rx="2.5" fill="#0f766e" />
+    <text x="187.0" y="132.5" fill="#334155" font-size="12.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="500">逻辑模块</text>
+    <rect x="256.0" y="119" width="10" height="18" rx="2.5" fill="#5b21b6" />
+    <text x="271.0" y="132.5" fill="#334155" font-size="12.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="500">独立线程</text>
+    <rect x="340.0" y="119" width="10" height="18" rx="2.5" fill="#b45309" />
+    <text x="355.0" y="132.5" fill="#334155" font-size="12.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="500">文件/表/样式</text>
+    <rect x="450.75" y="119" width="10" height="18" rx="2.5" fill="#047857" />
+    <text x="465.8" y="132.5" fill="#334155" font-size="12.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="500">渲染输出</text>
+    <line x1="534.75" y1="117" x2="534.75" y2="139" stroke="#e2e8f0" stroke-width="1.5" />
+    <text x="552.8" y="132.5" fill="#64748b" font-size="12.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="700">连线:</text>
+    <line x1="596.75" y1="128" x2="626.75" y2="128" stroke="#334155" stroke-width="2.2" marker-end="url(#arrow-flow)" />
+    <text x="634.8" y="132.5" fill="#334155" font-size="12.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="500">数据流 / 调用</text>
+    <line x1="732.5" y1="128" x2="762.5" y2="128" stroke="#6d28d9" stroke-width="2.5" marker-end="url(#arrow-repr)" />
+    <text x="770.5" y="132.5" fill="#334155" font-size="12.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="500">跨线程 / 数据表示</text>
+    <line x1="893.75" y1="128" x2="923.75" y2="128" stroke="#2563eb" stroke-width="1.9" stroke-dasharray="6 4" marker-end="url(#arrow-dep)" />
+    <text x="931.8" y="132.5" fill="#334155" font-size="12.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="500">代码依赖 / 查表</text>
+    <line x1="1042.25" y1="128" x2="1072.25" y2="128" stroke="#0f766e" stroke-width="2.0" stroke-dasharray="5 4" marker-end="url(#arrow-event)" />
+    <text x="1080.2" y="132.5" fill="#334155" font-size="12.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="500">事件回调解耦</text>
+    <line x1="1174.75" y1="128" x2="1204.75" y2="128" stroke="#dc2626" stroke-width="2.2" stroke-dasharray="6 4" marker-end="url(#arrow-warn)" />
+    <text x="1212.8" y="132.5" fill="#334155" font-size="12.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="500">现状断点 / 未打通</text>
+    <line x1="28" y1="936" x2="1392" y2="936" stroke="#cbd5e1" stroke-width="1" />
+    <text x="28" y="962" fill="#64748b" font-size="13" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="500">架构要点：因为没有任何“累加状态”（例如位移积分或粒子寿命步进），拖动时间轴到任意一秒只需一次 O(log N) 二分查询即可精确还原整场战场。</text>
+  </g>
+</svg>

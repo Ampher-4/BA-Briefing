@@ -13,6 +13,28 @@ const slots = new Map(atlas.files.map((name, i) => [name, i]));
 const baseIcons: Record<string, number> = atlas.base;
 let image: Promise<HTMLImageElement | null> | undefined;
 
+export interface UnitIconRect {
+  columns: number;
+  width: number;
+  height: number;
+  sx: number;
+  sy: number;
+}
+
+/** 解析单位在 caption-icons 图集中的裁剪矩形（供击毁报幕与右侧 AC7 单位观测窗复用）。 */
+export function resolveUnitIcon(unit: Pick<SceneUnit, "unit" | "thumbnail">): UnitIconRect | null {
+  const slot = slots.get(unit.thumbnail ?? "") ?? baseIcons[unit.unit];
+  if (slot === undefined) return null;
+  const { columns, width, height } = atlas;
+  return {
+    columns,
+    width,
+    height,
+    sx: (slot % columns) * width,
+    sy: Math.floor(slot / columns) * height,
+  };
+}
+
 export function loadCaptionIcons() {
   return image ??= (async () => {
     const img = new Image();

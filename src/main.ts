@@ -1,31 +1,30 @@
-// 独立回放查看器：右侧栏导入游戏的回放压缩包，在 Web Worker 里整理成场景后交给 ReplayViewer 播放。
+// BA-Briefing 主入口：《皇牌空战 7》战术简报前端。
+// 本地回放压缩包在 Web Worker 里解压整理为 SceneFile，再交给 ReplayViewer 渲染播放。
 
-import { getLocale, label, onLocaleChange, t, type Message } from "./i18n";
+import { getLocale, onLocaleChange, t, type Message } from "./i18n";
 import { bindAttribute, bindText, initLanguage } from "./i18n/dom";
 import "./style.css";
 
+import { mountAc7Hud } from "./ac7-ui";
 import { importReplay } from "./import";
-import { componentNames, damageNames, stressNames } from "./replay/unit-status";
-import { sampleTrack } from "./replay/scene";
-import { teamPalette } from "./replay/player-palette";
 import { mountLegendEditor } from "./legend-editor";
-import { clock, replayThemes, ReplayViewer, type SceneFile } from "./replay";
+import { ac7Theme, clock, ReplayViewer, type SceneFile } from "./replay";
+import { teamPalette } from "./replay/player-palette";
+import { sampleTrack } from "./replay/scene";
+import { componentNames, damageNames, stressNames } from "./replay/unit-status";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 initLanguage($<HTMLSelectElement>("language"));
 
-const EMPTY = "把游戏的回放文件（ru_fight_<比赛编号>.replay.zip）拖进页面，或在右侧选择。\n文件只在浏览器里解析，不会上传。";
-const THEME_KEY = "ba-replay.theme";
+const EMPTY = "把游戏的回放文件（ru_fight_<比赛编号>.replay.zip）拖进页面，或在左侧选择。\n文件只在浏览器里解析，不会上传。";
 
-let savedTheme: string | null = null;
-try { savedTheme = localStorage.getItem(THEME_KEY); } catch { /* Storage is optional. */ }
-const initialTheme = replayThemes.find(theme => theme.id === savedTheme) ?? replayThemes[0];
 const viewer = new ReplayViewer($("viewer"), {
   maps: `${import.meta.env.BASE_URL}maps/`,
-  theme: initialTheme,
-  palette: teamPalette(initialTheme),
+  theme: ac7Theme,
+  palette: teamPalette(ac7Theme),
   optionsHost: $("replay-options"),
+  projectionHost: $("projection-slot"),
   trailFilePrefix: "BA-Briefing",
   emptyText: EMPTY,
   globalKeys: true,
@@ -50,6 +49,7 @@ const labelPreview = previewParams.has("unit-labels");
 const soundPreview = previewParams.has("audio-preview")
   ? import("./audio-preview").then(module => module.mountAudioPreview(viewer))
   : null;
+
 function updateShowcaseLink() {
   const link = document.querySelector<HTMLAnchorElement>(".showcase")!;
   const params = new URLSearchParams({ showcase: "10007718" });
@@ -60,27 +60,17 @@ function updateShowcaseLink() {
 updateShowcaseLink();
 onLocaleChange(updateShowcaseLink);
 
-// ---------------------------------------------------------------- 主题
+// ---------------------------------------------------------------- AC7 配色与 HUD 联动
 
-const themeSelect = $<HTMLSelectElement>("theme");
-const useColors = mountLegendEditor(viewer, initialTheme, sync);
-for (const theme of replayThemes) {
-  const option = new Option("", theme.id);
-  bindText(option, () => label(theme.label));
-  themeSelect.add(option);
-}
-themeSelect.value = initialTheme.id;
-themeSelect.onchange = () => {
-  const theme = replayThemes.find(t => t.id === themeSelect.value);
-  if (!theme) return;
-  useColors(theme);
-  void gallery?.then(g => g.setTheme(theme));
-  try { localStorage.setItem(THEME_KEY, theme.id); } catch { /* Keep the current theme for this session. */ }
-};
+const useColors = mountLegendEditor(viewer, ac7Theme, sync, $("palette-slot"));
+const hud = mountAc7Hud(viewer);
+onLocaleChange(() => hud.syncLabels());
+
+$("view-overview").onclick = () => viewer.frameObjectives();
+$("unit-close").onclick = () => viewer.select(null);
 
 // ---------------------------------------------------------------- 单位模型图鉴
 
-// 顶栏「单位模型」打开，盖在回放上；地址带 ?models 时直接打开。打开时暂停回放，关上后接着播
 const modelsButton = $<HTMLButtonElement>("models-open");
 let gallery: Promise<import("./unit-gallery").UnitGallery> | null = null;
 let galleryOpen = false;
@@ -110,7 +100,7 @@ async function setGallery(on: boolean) {
   }
   try {
     gallery ??= import("./unit-gallery").then(module =>
-      module.mountUnitGallery(document.body, replayThemes.find(t => t.id === themeSelect.value) ?? initialTheme, () => void setGallery(false)));
+      module.mountUnitGallery(document.body, ac7Theme, () => void setGallery(false)));
     (await gallery).show(galleryOpen);
   } catch {
     gallery = null;
@@ -120,7 +110,6 @@ async function setGallery(on: boolean) {
 }
 
 modelsButton.onclick = () => void setGallery(!galleryOpen);
-// 图鉴打开时，回放的空格、方向键和 F1 不生效；Esc 关上图鉴
 window.addEventListener("keydown", e => {
   if (!galleryOpen || mapDialog.open) return;
   if (e.key === "Escape") { e.preventDefault(); void setGallery(false); return; }
@@ -161,8 +150,9 @@ async function openMapPreview() {
   mapPreviewUrl(preferred ?? "");
   try {
     const { mountMapPreview } = await import("./map-preview");
-    if (mapDialog.open && !session.signal.aborted) mountMapPreview(mapDialog, replayThemes.find(t => t.id === themeSelect.value) ?? initialTheme,
-      preferred, session.signal, mapPreviewUrl);
+    if (mapDialog.open && !session.signal.aborted) {
+      mountMapPreview(mapDialog, ac7Theme, preferred, session.signal, mapPreviewUrl);
+    }
   } catch {
     if (!session.signal.aborted) bindText($("map-status"), () => t("地图预览初始化失败，请关闭后重试。"));
   }
@@ -187,14 +177,29 @@ mapDialog.addEventListener("close", () => {
 // ---------------------------------------------------------------- 导入
 
 const fileInput = $<HTMLInputElement>("file");
+const quickImport = $<HTMLButtonElement>("quick-import");
+const trailOpen = $<HTMLButtonElement>("trail-open");
 const importStatus = $("import-status");
+const dockToast = $("dock-toast");
+const foldOperation = $<HTMLDetailsElement>("fold-operation");
 let busy = false;
 let loadingShowcase = false;
 
-function showStatus(render: () => string, error = false) {
+quickImport.onclick = () => { if (!busy) fileInput.click(); };
+
+function showStatus(render: () => string, error = false, transient = false) {
   bindText(importStatus, render);
   importStatus.classList.toggle("error", error);
   importStatus.setAttribute("role", error ? "alert" : "status");
+  if (error) foldOperation.open = true;
+  if (transient || error) {
+    bindText(dockToast, render);
+    dockToast.classList.toggle("error", error);
+    dockToast.setAttribute("role", error ? "alert" : "status");
+    dockToast.hidden = false;
+  } else {
+    dockToast.hidden = true;
+  }
 }
 
 const showcaseLabel = () => t("Central Village 展示对局");
@@ -203,7 +208,7 @@ const showcaseDownload = new AbortController();
 async function openShowcase() {
   const { signal } = showcaseDownload;
   const loading = production?.then(p => p?.begin());
-  showStatus(() => t("正在载入 {0}…", showcaseLabel()));
+  showStatus(() => t("正在载入 {0}…", showcaseLabel()), false, true);
   try {
     const response = await fetch(`${import.meta.env.BASE_URL}showcase/10007718.json`, { signal });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -229,23 +234,23 @@ async function open(source: File | SceneFile) {
     busy = true;
     $("drop").classList.add("busy");
     fileInput.disabled = true;
+    quickImport.disabled = true;
   } else {
     loadingShowcase = true;
   }
   const loading = production?.then(p => p?.begin());
   const fileName = importing ? source.name : null;
   const fileLabel = fileName === null ? showcaseLabel : () => fileName;
-  showStatus(() => t("正在载入 {0}…", fileLabel()));
+  showStatus(() => t("正在载入 {0}…", fileLabel()), false, true);
   try {
     const { scene, ms } = importing ? await importReplay(source) : { scene: source, ms: undefined };
     await viewer.load(scene, null);
-    useColors(replayThemes.find(t => t.id === themeSelect.value) ?? initialTheme);
+    useColors(ac7Theme);
     if (!importing) {
       const preview = await soundPreview;
       if (showcaseDownload.signal.aborted) return;
       if (preview) preview.cueShowcase();
       else if (previewParams.has("supply-preview") && scene.supplies?.length) {
-        // 两辆 Antey 旁的补给堆在 03:58.84 开始持续消耗库存。
         const blast = previewParams.get("supply-preview") === "explosion" ? scene.supplyExplosions?.[0] : undefined;
         const point = blast ?? scene.supplies.find(p => p.id === 187535);
         if (point) {
@@ -256,7 +261,6 @@ async function open(source: File | SceneFile) {
           viewer.stage.invalidate();
         }
       } else if (labelPreview || radarPreview) {
-        // Antey 在 09:55 关闭雷达，10:01 再次开启。铠甲在 23:17 有三项实录损伤。
         const unit = viewer.scene?.byId.get(radarPreview ? 187215 : 187571);
         viewer.seek(radarPreview ? 592 : 1397);
         if (radarPreview) viewer.setSpeed(1);
@@ -266,7 +270,6 @@ async function open(source: File | SceneFile) {
           viewer.select(unit.id);
         }
       } else if (previewParams.has("terrain-preview") && scene.buildingDestructions?.length) {
-        // Central Village: the first destruction volley hits the apartments beside Foxtrot.
         viewer.seek(scene.buildingDestructions[0][0] - 2);
         viewer.setSpeed(1);
         viewer.stage.focus.set(4400, 104, -4355);
@@ -282,11 +285,8 @@ async function open(source: File | SceneFile) {
       const tools = await production;
       void tools?.ready(generation, scene).catch(error => tools.error(generation, String(error)));
     }
-    if (!importing && labelPreview && !soundPreview) {
-      const panel = document.querySelector<HTMLElement>(".panel")!;
-      if (panel.scrollHeight > panel.clientHeight) panel.scrollTop = panel.scrollHeight;
-    }
     showStatus(() => t("已载入 {0}", fileLabel()));
+    hud.refresh();
   } catch (error) {
     const generation = await loading;
     if (generation !== undefined) (await production)?.error(generation, (error as Error).message);
@@ -296,6 +296,7 @@ async function open(source: File | SceneFile) {
       busy = false;
       $("drop").classList.remove("busy");
       fileInput.disabled = false;
+      quickImport.disabled = false;
       fileInput.value = "";
     } else {
       loadingShowcase = false;
@@ -308,7 +309,7 @@ fileInput.onchange = () => {
   if (file) void open(file);
 };
 
-// 整页都能拖放；只在拖的是文件时显示提示
+// 整页拖放导入
 const overlay = $("drop-overlay");
 let depth = 0;
 const hasFiles = (e: DragEvent) => e.dataTransfer?.types.includes("Files") ?? false;
@@ -349,30 +350,72 @@ function showMatch(scene: SceneFile, fileName: () => string, ms?: number) {
   bindAttribute(info, "title", fileName);
 
   $("match-card").hidden = false;
+  trailOpen.disabled = false;
   sync();
 }
 
-// ---------------------------------------------------------------- 选中单位
+// ---------------------------------------------------------------- 右侧选中单位情报观测窗
 
 function sync() {
   const card = viewer.unitCard(viewer.selected);
   const supply = card ? null : viewer.selectedSupplyText;
+  const rightIntel = $("right-intel");
+  const hasSelection = !!card || supply !== null;
+  rightIntel.hidden = !hasSelection;
+
+  const supplyWrap = $("supply-wrap");
   const weight = $("supply-weight");
-  weight.hidden = supply === null;
-  weight.textContent = supply;
-  $("unit-empty").hidden = !!card || supply !== null;
+  supplyWrap.hidden = supply === null;
+  weight.textContent = supply ?? "";
   $("unit-body").hidden = !card;
-  if (!card) return;
+
+  if (!hasSelection) {
+    hud.refresh();
+    return;
+  }
+
+  const teamPill = $("unit-team-pill");
+  const costEl = $("unit-cost");
+  const reticleTag = $("unit-reticle-tag");
+
+  if (!card) {
+    teamPill.textContent = "SUPPLY";
+    delete teamPill.dataset.role;
+    $("unit-id").textContent = `#${viewer.selected}`;
+    costEl.textContent = "";
+    reticleTag.textContent = "SUPPLY LOCKED";
+    hud.refresh();
+    return;
+  }
+
+  const sceneUnit = viewer.scene?.byId.get(card.id);
+  teamPill.textContent = (card.owner?.label || "CONTACT").toUpperCase();
+  if (card.owner?.role) teamPill.dataset.role = card.owner.role;
+  else delete teamPill.dataset.role;
+
+  $("unit-id").textContent = `#${card.id}`;
+  costEl.textContent = sceneUnit?.cost != null ? `${sceneUnit.cost} PTS` : "";
+  reticleTag.textContent = sceneUnit?.air ? "AIR LOCKED" : "TGT LOCKED";
+
   $("unit-name").textContent = card.name;
   const owner = $("unit-owner");
   owner.textContent = `${card.playerName} · ${card.owner?.label ?? ""}`;
   owner.style.color = card.owner?.color ?? "";
   $("unit-kind").textContent = card.kind;
-  $("unit-id").textContent = `#${card.id}`;
   $("unit-life").textContent = [card.status, card.radar].filter(Boolean).join(" · ");
+
   const state = card.readings;
-  $("unit-hp").textContent = state?.health == null ? "—" : `${Number(state.health.toFixed(1))} / ${state.maxHealth ?? "?"}`;
-  $("unit-stress").textContent = state?.stressLevel == null ? (state?.stressImmune ? t("不受压制") : "—") : `${t(stressNames[state.stressLevel])} · ${Math.round(state.stressRatio! * 100)}%`;
+  const hpText = state?.health == null ? "—" : `${Number(state.health.toFixed(1))} / ${state.maxHealth ?? "?"}`;
+  $("unit-hp").textContent = hpText;
+  const hpRatio = state?.health != null && state.maxHealth ? Math.max(0, Math.min(1, state.health / state.maxHealth)) : 0;
+  $("unit-hp-bar").style.width = `${(hpRatio * 100).toFixed(1)}%`;
+
+  $("unit-stress").textContent = state?.stressLevel == null
+    ? (state?.stressImmune ? t("不受压制") : "—")
+    : `${t(stressNames[state.stressLevel])} · ${Math.round(state.stressRatio! * 100)}%`;
+  const stressPct = state?.stressRatio != null ? Math.max(0, Math.min(1, state.stressRatio)) * 100 : 0;
+  $("unit-stress-bar").style.width = `${stressPct.toFixed(1)}%`;
+
   const parts = $("unit-components");
   parts.replaceChildren();
   const slots = state?.components;
@@ -388,12 +431,13 @@ function sync() {
     });
     if (!parts.childElementCount) parts.textContent = t("全部正常");
   }
+  hud.refresh();
 }
 
 viewer.onChange = sync;
 onLocaleChange(sync);
 
-$("trail-open").onclick = () => { if (!busy) void viewer.openTrailMap(); };
+trailOpen.onclick = () => { if (!busy && viewer.scene) void viewer.openTrailMap(); };
 
 if (previewParams.has("map-preview")) void openMapPreview();
 else if (previewParams.has("models")) void setGallery(true);

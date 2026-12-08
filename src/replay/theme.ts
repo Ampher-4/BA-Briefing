@@ -1,6 +1,5 @@
-// 回放画面的视觉变量。渲染器只从这里取颜色与尺寸，换主题就是换一份 ReplayTheme（docs/reference/replay-visuals.md）。
-// 玩家色按观察者划分：本机蓝、队友绿、对手红橙，取自游戏默认的单位配色并为半透明的全息模型提亮了暗色档。
-// 阵营色（Alpha/Bravo）只用于目标区归属。
+// 回放画面的视觉变量：全站唯一采用《皇牌空战 7》战术简报全息主题（ac7Theme）。
+// 玩家色按观察者或阵营划分：Alpha 友方冰青蓝系，Bravo 敌方洋红粉红系；目标区采用对应全息高亮色。
 
 import type { ProjectileKind } from "./models";
 
@@ -63,80 +62,66 @@ export interface ReplayTheme {
   light: { dir: [number, number, number]; ambient: number; diffuse: number; sky: number };
 }
 
-export const briefingTheme: ReplayTheme = {
-  id: "briefing",
-  label: "简报台",
-  background: "#09111b",
+/** 《皇牌空战 7》战术简报全息主题（对应 04 实战地图深黑蓝、冰青与洋红粉配色）。 */
+export const ac7Theme: ReplayTheme = {
+  id: "ac7",
+  label: "战术简报",
+  background: "#02060e",
   terrain: {
-    low: "#0a1520",
-    high: "#3d556c",
-    gamma: 1.25,
-    relief: 0.55,
-    grid: "#2b4258",
-    gridSpacing: 250,
-    contour: "#33506a",
-    contourInterval: 15,
-    forest: "#123029",
-    road: "#3f5a73",
-    water: "#0a2442",
-    built: "#26394c",
-    canopy: 9,
-    canopyAlpha: 0.5,
-    canopyWallAlpha: 0.7,
+    low: "#040a16",
+    high: "#112642",
+    gamma: 1.32,
+    relief: 0.48,
+    grid: "#2c698d",
+    gridSpacing: 450,
+    contour: "#4588ad",
+    contourInterval: 12,
+    forest: "#0b3d30",
+    road: "#1b3f63",
+    water: "#030d20",
+    built: "#0c1c31",
+    canopy: 11.5,
+    canopyAlpha: 0.62,
+    canopyWallAlpha: 0.84,
   },
-  buildings: { side: "#263849", roof: "#4a6279" },
-  garrison: { outlinePx: 2.2, tint: 0.62 },
-  objective: { neutral: "#f2f6fa", alpha: "#5ea8ff", bravo: "#ff4040" },
+  buildings: { side: "#0d1c2d", roof: "#1f3954" },
+  garrison: { outlinePx: 2.2, tint: 0.72 },
+  objective: { neutral: "#7fb8d8", alpha: "#4fd2ff", bravo: "#ff4c8e" },
   players: {
-    self: "#2a9bff",
-    transferred: "#69d0f1",
-    allies: ["#2abe66", "#12a882", "#5ccf3c", "#47eb89", "#a6e3b8"],
-    // 对手全部落在红色系：纯红、珊瑚红、玫红、深红、品红，不用黄、橙，免得和队友的绿、炮弹的琥珀混淆
-    enemies: ["#ff2b2b", "#ff6f5c", "#ff4f93", "#c8142f", "#c02eb0"],
-    neutral: "#c9d3dc",
+    self: "#5ce1ff",
+    transferred: "#a5f3fc",
+    allies: ["#38bdf8", "#22d3ee", "#60a5fa", "#818cf8", "#34d399"],
+    enemies: ["#ff4c8e", "#ff2e6e", "#fb7185", "#e11d74", "#d946ef"],
+    neutral: "#dff4ff",
   },
-  unit: { fill: 0.52, rim: 0.95, scan: 0.16, pad: 0.24, cover: 0.86, coverFlicker: 0.5, wreck: "#e4ecf4", wreckOpacity: 0.36 },
-  trail: { groundSeconds: 14, airSeconds: 9, jetSeconds: 3.5, corePx: 1.6, glowPx: 7, gain: 1.3, head: 1.6 },
+  unit: {
+    fill: 0.56,
+    rim: 1.08,
+    scan: 0.18,
+    pad: 0.26,
+    cover: 0.86,
+    coverFlicker: 0.5,
+    wreck: "#8eaec4",
+    wreckOpacity: 0.34,
+  },
+  trail: { groundSeconds: 14, airSeconds: 9, jetSeconds: 4.0, corePx: 1.6, glowPx: 6.5, gain: 1.25, head: 1.6 },
   projectile: {
-    body: "#dfe7ef",
-    missile: "#ffffff",
-    bomb: "#ff3d5e",
-    indirect: "#ffa31a",
-    rocket: "#ff5a1f",
-    shell: "#fff4d6",
-    bullet: "#ffd25e",
+    body: "#e2f4ff",
+    missile: "#9be8ff",
+    bomb: "#ff4c8e",
+    indirect: "#ffb84d",
+    rocket: "#ff6b8b",
+    shell: "#e6f7ff",
+    bullet: "#7dd3fc",
   },
-  impact: "#ffa64d",
-  flash: "#ffcf8a",
-  pulse: { ring: "#ffd9a8", core: "#ff8a3d" },
-  select: { ring: "#ffffff", hover: "#dfe9f2" },
-  light: { dir: [-0.45, 0.82, 0.36], ambient: 0.34, diffuse: 0.6, sky: 0.16 },
+  impact: "#ff5c98",
+  flash: "#bae6fd",
+  pulse: { ring: "#ff8dc0", core: "#ff387c" },
+  select: { ring: "#8ce2ff", hover: "#dff4ff" },
+  light: { dir: [-0.45, 0.82, 0.36], ambient: 0.36, diffuse: 0.62, sky: 0.18 },
 };
 
-/** 与应用「热成像」外观相配：冷紫黑底、灰阶地形，本方冷色、对方暖色。 */
-export const thermalTheme: ReplayTheme = {
-  ...briefingTheme,
-  id: "thermal",
-  label: "热成像",
-  background: "#0c0a12",
-  terrain: {
-    ...briefingTheme.terrain,
-    low: "#0d0b14", high: "#4a4757", gamma: 1.1, grid: "#2c2838", contour: "#3a3548",
-    forest: "#1c1a26", road: "#4b4759", water: "#100e1e", built: "#2b2838",
-  },
-  buildings: { side: "#353144", roof: "#635d78" },
-  players: {
-    self: "#7fd3ff",
-    transferred: "#b8ecff",
-    allies: ["#58b8ff", "#9ae6ff", "#4f8cff", "#b6c8ff", "#7aa9e8"],
-    enemies: ["#ff4d3a", "#ff8a70", "#ff5f9a", "#e0303f", "#e05ad0"],
-    neutral: "#c9c5d6",
-  },
-  unit: { ...briefingTheme.unit, wreck: "#ece8f6" },
-  projectile: { ...briefingTheme.projectile, missile: "#fffbe8", shell: "#fff7d6" },
-};
-
-export const replayThemes = [briefingTheme, thermalTheme];
+export const replayThemes = [ac7Theme];
 
 export type PlayerRole = "self" | "ally" | "enemy" | "neutral";
 export interface PlayerStyle { role: PlayerRole; color: string; label: string }

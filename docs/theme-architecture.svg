@@ -1,0 +1,264 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1420 1032" width="1420" height="1032" role="img" aria-labelledby="title description">
+  <title id="title">04 主题切换、配色覆盖与双通道样式现状</title>
+  <desc id="description">现状分裂为两条通道：3D 画面走 TypeScript 显式传参（随主题切换），而网页与查看器控件走独立 CSS 变量（大多写死未联动）。</desc>
+  <defs>
+    <filter id="shadow" x="-4%" y="-6%" width="108%" height="116%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0f172a" flood-opacity="0.07" />
+    </filter>
+    <marker id="arrow-flow" viewBox="0 0 10 8" refX="8.8" refY="4" markerWidth="8.5" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0.5 L9.5 4 L0 7.5 L2.2 4 Z" fill="#334155" />
+    </marker>
+    <marker id="arrow-dep" viewBox="0 0 10 8" refX="8.8" refY="4" markerWidth="8.5" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0.5 L9.5 4 L0 7.5 L2.2 4 Z" fill="#2563eb" />
+    </marker>
+    <marker id="arrow-repr" viewBox="0 0 10 8" refX="8.8" refY="4" markerWidth="8.5" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0.5 L9.5 4 L0 7.5 L2.2 4 Z" fill="#6d28d9" />
+    </marker>
+    <marker id="arrow-event" viewBox="0 0 10 8" refX="8.8" refY="4" markerWidth="8.5" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0.5 L9.5 4 L0 7.5 L2.2 4 Z" fill="#0f766e" />
+    </marker>
+    <marker id="arrow-warn" viewBox="0 0 10 8" refX="8.8" refY="4" markerWidth="8.5" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0.5 L9.5 4 L0 7.5 L2.2 4 Z" fill="#dc2626" />
+    </marker>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#cbd5e1" opacity="0.45" />
+    </pattern>
+  </defs>
+  <rect width="1420" height="1032" fill="#f8fafc" />
+  <rect width="1420" height="1032" fill="url(#dots)" />
+  <rect x="0" y="0" width="1420" height="96" fill="#0f172a" />
+  <rect x="28" y="22" width="48" height="48" rx="10" fill="#2563eb" />
+  <text x="52" y="53" fill="#ffffff" font-size="22" font-family="'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace" font-weight="700" text-anchor="middle">04</text>
+  <text x="92" y="44" fill="#f8fafc" font-size="25" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="700">主题切换、配色覆盖与双通道样式现状</text>
+  <text x="92" y="72" fill="#cbd5e1" font-size="14.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">现状分裂为两条通道：3D 画面走 TypeScript 显式传参（随主题切换），而网页与查看器控件走独立 CSS 变量（大多写死未联动）。</text>
+  <g id="zones">
+    <rect x="28" y="174" width="386" height="152" rx="12" fill="#fff7ed" stroke="#fb923c" stroke-width="1.5" stroke-dasharray="7 4" />
+    <rect x="42" y="162" width="233.99999999999997" height="24" rx="6" fill="#c2410c" />
+    <text x="55" y="178.5" fill="#ffffff" font-size="12.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="700">上游 BAX 同步覆盖区 (sync 时覆写)</text>
+    <text x="274.3" y="192" fill="#64748b" font-size="11.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="500">theme.ts 不在合并清单</text>
+    <rect x="472" y="174" width="920" height="152" rx="12" fill="#f0fdfa" stroke="#2dd4bf" stroke-width="1.5" stroke-dasharray="7 4" />
+    <rect x="486" y="162" width="323.24999999999994" height="24" rx="6" fill="#0f766e" />
+    <text x="499" y="178.5" fill="#ffffff" font-size="12.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="700">本站维护区 · 主题选择与持久化 (不受上游同步覆盖)</text>
+    <text x="1156.4" y="192" fill="#64748b" font-size="11.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="500">未来站点级主题抽象与 UI 皮肤注册的落点</text>
+    <rect x="28" y="370" width="760" height="344" rx="12" fill="#eff6ff" stroke="#60a5fa" stroke-width="1.5" stroke-dasharray="7 4" />
+    <rect x="42" y="358" width="347.49999999999994" height="24" rx="6" fill="#1d4ed8" />
+    <text x="55" y="374.5" fill="#ffffff" font-size="12.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="700">通道 A · TypeScript 显式数据驱动 (切换主题实时生效)</text>
+    <text x="470.5" y="388" fill="#64748b" font-size="11.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="500">Three.js 不读 CSS，必须由 JS/TS 写入材质与 Shader</text>
+    <rect x="816" y="370" width="576" height="344" rx="12" fill="#fef2f2" stroke="#f87171" stroke-width="1.5" stroke-dasharray="7 4" />
+    <rect x="830" y="358" width="302.49999999999994" height="24" rx="6" fill="#b91c1c" />
+    <text x="843" y="374.5" fill="#ffffff" font-size="12.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="700">通道 B · CSS 自定义属性体系 (现状与主题割裂)</text>
+    <text x="1188.3" y="388" fill="#64748b" font-size="11.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="500">控件样式写死在两份隔离的样式表中</text>
+    <rect x="28" y="768" width="1364" height="206" rx="12" fill="#ecfdf5" stroke="#34d399" stroke-width="1.5" stroke-dasharray="7 4" />
+    <rect x="42" y="756" width="424.49999999999983" height="24" rx="6" fill="#047857" />
+    <text x="55" y="772.5" fill="#ffffff" font-size="12.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="700">最终视觉呈现对照（切换「简报台 / 热成像」时可观察到的真实结果）</text>
+    <text x="1091.3" y="786" fill="#64748b" font-size="11.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="500">绿色 = 完全联动 · 蓝色 = 局部联动 · 红色 = 保持原色</text>
+  </g>
+  <g id="edges">
+    <path d="M396.0 254.0 L498.0 254.0" fill="none" stroke="#2563eb" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-dep)" stroke-dasharray="6 4" />
+    <path d="M894.0 254.0 L992.0 254.0" fill="none" stroke="#2563eb" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-dep)" stroke-dasharray="6 4" marker-start="url(#arrow-dep)" />
+    <path d="M578.0 308.0 L578.0 344.0 L166.0 344.0 L166.0 404.0" fill="none" stroke="#334155" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-flow)" />
+    <path d="M1052.0 308.0 L1052.0 344.0 L301.0 344.0 L301.0 404.0" fill="none" stroke="#2563eb" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-dep)" stroke-dasharray="6 4" />
+    <path d="M696.0 308.0 L696.0 356.0 L415.0 356.0 L415.0 578.0" fill="none" stroke="#334155" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-flow)" />
+    <path d="M362.0 470.0 L468.0 470.0" fill="none" stroke="#334155" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-flow)" />
+    <path d="M864.0 308.0 L864.0 344.0 L1104.0 344.0 L1104.0 404.0" fill="none" stroke="#dc2626" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-warn)" stroke-dasharray="6 4" />
+    <path d="M675.0 536.0 L675.0 736.0 L260.0 736.0 L260.0 802.0" fill="none" stroke="#6d28d9" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-repr)" />
+    <path d="M730.0 536.0 L730.0 736.0 L700.0 736.0 L700.0 802.0" fill="none" stroke="#334155" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-flow)" />
+    <path d="M1368.0 466.0 L1388.0 466.0 L1388.0 736.0 L1240.0 736.0 L1240.0 802.0" fill="none" stroke="#2563eb" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-dep)" stroke-dasharray="6 4" />
+    <path d="M1104.0 692.0 L1104.0 802.0" fill="none" stroke="#dc2626" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-warn)" stroke-dasharray="6 4" />
+  </g>
+  <g id="cards">
+    <g filter="url(#shadow)">
+      <rect x="46" y="200" width="350" height="108" rx="9" fill="#ffffff" stroke="#93c5fd" stroke-width="1.4" />
+      <path d="M55 200.7 H387 Q395.3 200.7 395.3 209 V234 H46.7 V209 Q46.7 200.7 55 200.7 Z" fill="#eff6ff" />
+      <rect x="47" y="208" width="4.5" height="92" rx="2.2" fill="#1d4ed8" />
+      <rect x="314.88" y="208" width="71.12" height="19" rx="9.5" fill="#dbeafe" />
+      <text x="350.4" y="221" fill="#1e40af" font-size="10.5" font-family="'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace" font-weight="700" text-anchor="middle">UPSTREAM</text>
+      <text x="62" y="223.5" fill="#0f172a" font-size="15.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="700">内置 3D 主题 ReplayTheme</text>
+      <line x1="60" y1="234" x2="384" y2="234" stroke="#e2e8f0" stroke-width="1" />
+      <text x="62" y="253" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">briefingTheme（简报台）/ thermalTheme（热成像）</text>
+      <text x="62" y="272" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">仅含 3D 参数：底色、地形/建筑、光照、单位与射弹色</text>
+      <text x="62" y="297" fill="#64748b" font-size="11.5" font-family="'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace" font-weight="500">src/replay/theme.ts · replayThemes[]</text>
+    </g>
+    <g filter="url(#shadow)">
+      <rect x="498" y="200" width="396" height="108" rx="9" fill="#ffffff" stroke="#99f6e4" stroke-width="1.4" />
+      <path d="M507 200.7 H885 Q893.3 200.7 893.3 209 V234 H498.7 V209 Q498.7 200.7 507 200.7 Z" fill="#f0fdfa" />
+      <rect x="499" y="208" width="4.5" height="92" rx="2.2" fill="#0f766e" />
+      <rect x="827.16" y="208" width="56.84" height="19" rx="9.5" fill="#ccfbf1" />
+      <text x="855.6" y="221" fill="#115e59" font-size="10.5" font-family="'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace" font-weight="700" text-anchor="middle">MODULE</text>
+      <text x="514" y="223.5" fill="#0f172a" font-size="15.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="700">顶栏主题选择器 #theme</text>
+      <line x1="512" y1="234" x2="882" y2="234" stroke="#e2e8f0" stroke-width="1" />
+      <text x="514" y="253" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">启动按 ID 恢复；从 replayThemes 自动生成选项</text>
+      <text x="514" y="272" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">onchange 触发 useColors(theme) 与 gallery.setTheme()</text>
+      <text x="514" y="297" fill="#64748b" font-size="11.5" font-family="'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace" font-weight="500">src/main.ts · #theme</text>
+    </g>
+    <g filter="url(#shadow)">
+      <rect x="992" y="200" width="376" height="108" rx="9" fill="#ffffff" stroke="#fcd34d" stroke-width="1.4" />
+      <path d="M1001 200.7 H1359 Q1367.3 200.7 1367.3 209 V234 H992.7 V209 Q992.7 200.7 1001 200.7 Z" fill="#fffbeb" />
+      <rect x="993" y="208" width="4.5" height="92" rx="2.2" fill="#b45309" />
+      <rect x="1308.3" y="208" width="49.7" height="19" rx="9.5" fill="#fef3c7" />
+      <text x="1333.2" y="221" fill="#92400e" font-size="10.5" font-family="'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace" font-weight="700" text-anchor="middle">ASSET</text>
+      <text x="1008" y="223.5" fill="#0f172a" font-size="15.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="700">浏览器本地持久化 localStorage</text>
+      <line x1="1006" y1="234" x2="1356" y2="234" stroke="#e2e8f0" stroke-width="1" />
+      <text x="1008" y="253" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">• ba-replay.theme → 保存当前主题 ID</text>
+      <text x="1008" y="272" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">• ba-briefing.colors.&lt;主题&gt;.&lt;对局&gt; → 手动改色</text>
+      <text x="1008" y="297" fill="#64748b" font-size="11.5" font-family="'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace" font-weight="500">Window.localStorage</text>
+    </g>
+    <g filter="url(#shadow)">
+      <rect x="50" y="404" width="312" height="132" rx="9" fill="#ffffff" stroke="#99f6e4" stroke-width="1.4" />
+      <path d="M59 404.7 H353 Q361.3 404.7 361.3 413 V438 H50.7 V413 Q50.7 404.7 59 404.7 Z" fill="#f0fdfa" />
+      <rect x="51" y="412" width="4.5" height="116" rx="2.2" fill="#0f766e" />
+      <rect x="295.15999999999997" y="412" width="56.84" height="19" rx="9.5" fill="#ccfbf1" />
+      <text x="323.6" y="425" fill="#115e59" font-size="10.5" font-family="'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace" font-weight="700" text-anchor="middle">MODULE</text>
+      <text x="66" y="427.5" fill="#0f172a" font-size="15.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="700">配色合并器 useColors()</text>
+      <line x1="64" y1="438" x2="350" y2="438" stroke="#e2e8f0" stroke-width="1" />
+      <text x="66" y="457" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">以 ReplayTheme + teamPalette() 为底</text>
+      <text x="66" y="476" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">按主题 ID 与对局号读取手动覆盖</text>
+      <text x="66" y="495" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">叠加玩家/射弹/目标区色后下发</text>
+      <text x="66" y="525" fill="#64748b" font-size="11.5" font-family="'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace" font-weight="500">src/legend-editor.ts · player-palette.ts</text>
+    </g>
+    <g filter="url(#shadow)">
+      <rect x="468" y="404" width="298" height="132" rx="9" fill="#ffffff" stroke="#99f6e4" stroke-width="1.4" />
+      <path d="M477 404.7 H757 Q765.3 404.7 765.3 413 V438 H468.7 V413 Q468.7 404.7 477 404.7 Z" fill="#f0fdfa" />
+      <rect x="469" y="412" width="4.5" height="116" rx="2.2" fill="#0f766e" />
+      <rect x="699.16" y="412" width="56.84" height="19" rx="9.5" fill="#ccfbf1" />
+      <text x="727.6" y="425" fill="#115e59" font-size="10.5" font-family="'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace" font-weight="700" text-anchor="middle">MODULE</text>
+      <text x="484" y="427.5" fill="#0f172a" font-size="15.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="700">渲染器分发 applyTheme()</text>
+      <line x1="482" y1="438" x2="754" y2="438" stroke="#e2e8f0" stroke-width="1" />
+      <text x="484" y="457" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">向 stage/units/projectiles/effects/</text>
+      <text x="484" y="476" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">zones/terrain/trailMap 调 setTheme()</text>
+      <text x="484" y="495" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">写 hud.ground、图例色点与 --rv-bg</text>
+      <text x="484" y="525" fill="#64748b" font-size="11.5" font-family="'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace" font-weight="500">src/replay/viewer.ts · setTheme()</text>
+    </g>
+    <g filter="url(#shadow)">
+      <rect x="50" y="578" width="586" height="114" rx="9" fill="#ffffff" stroke="#99f6e4" stroke-width="1.4" />
+      <path d="M59 578.7 H627 Q635.3 578.7 635.3 587 V612 H50.7 V587 Q50.7 578.7 59 578.7 Z" fill="#f0fdfa" />
+      <rect x="51" y="586" width="4.5" height="98" rx="2.2" fill="#0f766e" />
+      <rect x="569.16" y="586" width="56.84" height="19" rx="9.5" fill="#ccfbf1" />
+      <text x="597.6" y="599" fill="#115e59" font-size="10.5" font-family="'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace" font-weight="700" text-anchor="middle">MODULE</text>
+      <text x="66" y="601.5" fill="#0f172a" font-size="15.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="700">其他 3D 消费方（改主题结构时需同步检查）</text>
+      <line x1="64" y1="612" x2="624" y2="612" stroke="#e2e8f0" stroke-width="1" />
+      <text x="66" y="631" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">• 单位图鉴 (unit-gallery.ts)：随切换调 setTheme()，并写 3 个 --ug-* 变量</text>
+      <text x="66" y="650" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">• 地图预览 (map-preview.ts)：打开弹窗时读取当前 ReplayTheme 初始化舞台</text>
+      <text x="66" y="669" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">• WebMCP 制作 (production/studio.ts)：按配方 themeId 校验并恢复主题</text>
+      <text x="66" y="681" fill="#64748b" font-size="11.5" font-family="'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace" font-weight="500">unit-gallery.ts · map-preview.ts · production/studio.ts</text>
+    </g>
+    <g filter="url(#shadow)">
+      <rect x="840" y="404" width="528" height="124" rx="9" fill="#ffffff" stroke="#fcd34d" stroke-width="1.4" />
+      <path d="M849 404.7 H1359 Q1367.3 404.7 1367.3 413 V438 H840.7 V413 Q840.7 404.7 849 404.7 Z" fill="#fffbeb" />
+      <rect x="841" y="412" width="4.5" height="108" rx="2.2" fill="#b45309" />
+      <rect x="1273.44" y="412" width="84.55999999999999" height="19" rx="9.5" fill="#fef3c7" />
+      <text x="1315.7" y="425" fill="#92400e" font-size="10.5" font-family="'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace" font-weight="700" text-anchor="middle">CSS · SHELL</text>
+      <text x="856" y="427.5" fill="#0f172a" font-size="15.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="700">页面外壳样式表 src/style.css</text>
+      <line x1="854" y1="438" x2="1356" y2="438" stroke="#e2e8f0" stroke-width="1" />
+      <text x="856" y="457" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">在 :root 定义全页变量：--bg / --surface / --fg / --accent 等</text>
+      <text x="856" y="476" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">目前全部写死为暗蓝灰默认值，切换主题时从未被 JS 覆写</text>
+      <text x="856" y="517" fill="#64748b" font-size="11.5" font-family="'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace" font-weight="500">src/style.css · :root { ... }</text>
+    </g>
+    <g filter="url(#shadow)">
+      <rect x="840" y="566" width="528" height="126" rx="9" fill="#ffffff" stroke="#fcd34d" stroke-width="1.4" />
+      <path d="M849 566.7 H1359 Q1367.3 566.7 1367.3 575 V600 H840.7 V575 Q840.7 566.7 849 566.7 Z" fill="#fffbeb" />
+      <rect x="841" y="574" width="4.5" height="110" rx="2.2" fill="#b45309" />
+      <rect x="1255.38" y="574" width="102.61999999999998" height="19" rx="9.5" fill="#fef3c7" />
+      <text x="1306.7" y="587" fill="#92400e" font-size="10.5" font-family="'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace" font-weight="700" text-anchor="middle">CSS · ISOLATED</text>
+      <text x="856" y="589.5" fill="#0f172a" font-size="15.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="700">查看器隔离样式表 src/replay/viewer.css</text>
+      <line x1="854" y1="600" x2="1356" y2="600" stroke="#e2e8f0" stroke-width="1" />
+      <text x="856" y="619" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">在 .rv 节点重定义独立命名空间 --rv-*，阻断外部 :root 继承（嵌入隔离）</text>
+      <text x="856" y="638" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">且多处浮层/下拉框直接硬编码色值（如 rgb(13 19 27 / 0.9)、#1d232c）</text>
+      <text x="856" y="681" fill="#64748b" font-size="11.5" font-family="'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace" font-weight="500">src/replay/viewer.css · .rv { --rv-*: ... }</text>
+    </g>
+    <g filter="url(#shadow)">
+      <rect x="50" y="802" width="420" height="150" rx="9" fill="#ffffff" stroke="#6ee7b7" stroke-width="1.4" />
+      <path d="M59 802.7 H461 Q469.3 802.7 469.3 811 V836 H50.7 V811 Q50.7 802.7 59 802.7 Z" fill="#ecfdf5" />
+      <rect x="51" y="810" width="4.5" height="134" rx="2.2" fill="#047857" />
+      <rect x="403.15999999999997" y="810" width="56.84" height="19" rx="9.5" fill="#d1fae5" />
+      <text x="431.6" y="823" fill="#065f46" font-size="10.5" font-family="'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace" font-weight="700" text-anchor="middle">SYNCED</text>
+      <text x="66" y="825.5" fill="#0f172a" font-size="15.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="700">WebGL 三维画面 &amp; 视频导出</text>
+      <line x1="64" y1="836" x2="458" y2="836" stroke="#e2e8f0" stroke-width="1" />
+      <text x="66" y="855" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">地形高低色、等高线、网格、建筑、光照方向</text>
+      <text x="66" y="874" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">单位全息模型、轨迹、射弹与目标区边界</text>
+      <text x="66" y="893" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">视频导出 captureVideo() 复用当前主题重绘</text>
+      <text x="66" y="912" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">状态：切换主题时【完全联动】</text>
+      <text x="66" y="941" fill="#64748b" font-size="11.5" font-family="'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace" font-weight="500">three.js · captureVideo()</text>
+    </g>
+    <g filter="url(#shadow)">
+      <rect x="500" y="802" width="400" height="150" rx="9" fill="#ffffff" stroke="#93c5fd" stroke-width="1.4" />
+      <path d="M509 802.7 H891 Q899.3 802.7 899.3 811 V836 H500.7 V811 Q500.7 802.7 509 802.7 Z" fill="#eff6ff" />
+      <rect x="501" y="810" width="4.5" height="134" rx="2.2" fill="#1d4ed8" />
+      <rect x="829.38" y="810" width="60.620000000000005" height="19" rx="9.5" fill="#dbeafe" />
+      <text x="859.7" y="823" fill="#1e40af" font-size="10.5" font-family="'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace" font-weight="700" text-anchor="middle">PARTIAL</text>
+      <text x="516" y="825.5" fill="#0f172a" font-size="15.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="700">查看器底色、图例与图鉴背景</text>
+      <line x1="514" y1="836" x2="888" y2="836" stroke="#e2e8f0" stroke-width="1" />
+      <text x="516" y="855" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">• .rv-scene 背景：viewer.ts 写入 --rv-bg</text>
+      <text x="516" y="874" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">• 底部图例色点：buildLegend() 重建内联色</text>
+      <text x="516" y="893" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">• 单位图鉴底板：写入 3 个 --ug-* 变量</text>
+      <text x="516" y="912" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">状态：仅少数属性【局部联动】</text>
+      <text x="516" y="941" fill="#64748b" font-size="11.5" font-family="'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace" font-weight="500">viewer.ts#L649 · unit-gallery.ts#L200</text>
+    </g>
+    <g filter="url(#shadow)">
+      <rect x="930" y="802" width="440" height="150" rx="9" fill="#ffffff" stroke="#fcd34d" stroke-width="1.4" />
+      <path d="M939 802.7 H1361 Q1369.3 802.7 1369.3 811 V836 H930.7 V811 Q930.7 802.7 939 802.7 Z" fill="#fffbeb" />
+      <rect x="931" y="810" width="4.5" height="134" rx="2.2" fill="#b45309" />
+      <rect x="1306.52" y="810" width="53.480000000000004" height="19" rx="9.5" fill="#fef3c7" />
+      <text x="1333.3" y="823" fill="#92400e" font-size="10.5" font-family="'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace" font-weight="700" text-anchor="middle">STATIC</text>
+      <text x="946" y="825.5" fill="#0f172a" font-size="15.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="700">顶栏、右侧栏与查看器多数控件</text>
+      <line x1="944" y1="836" x2="1358" y2="836" stroke="#e2e8f0" stroke-width="1" />
+      <text x="946" y="855" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">顶栏底色与强调色、右侧栏卡片/边框/文字</text>
+      <text x="946" y="874" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">时间轴底栏、右上角选项菜单、相机按钮、悬停框</text>
+      <text x="946" y="893" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">原因：读静态 :root / --rv-* 与硬编码颜色</text>
+      <text x="946" y="912" fill="#334155" font-size="12.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="400">状态：切换主题时【保持原色不动】</text>
+      <text x="946" y="941" fill="#64748b" font-size="11.5" font-family="'Cascadia Mono', 'Consolas', 'SFMono-Regular', ui-monospace, monospace" font-weight="500">style.css · viewer.css</text>
+    </g>
+  </g>
+  <g id="edge-labels">
+    <rect x="406.8" y="243.0" width="80.4" height="22" rx="6" fill="#ffffff" stroke="#93c5fd" stroke-width="1.2" />
+    <text x="447.0" y="258.2" fill="#1d4ed8" font-size="11.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="600" text-anchor="middle">«提供选项»</text>
+    <rect x="906.6" y="243.0" width="72.7" height="22" rx="6" fill="#ffffff" stroke="#93c5fd" stroke-width="1.2" />
+    <text x="943.0" y="258.2" fill="#1d4ed8" font-size="11.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="600" text-anchor="middle">«读写 ID»</text>
+    <rect x="307.6" y="333.0" width="104.9" height="22" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1.2" />
+    <text x="360" y="348.2" fill="#1e293b" font-size="11.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="600" text-anchor="middle">«传入基础主题»</text>
+    <rect x="692.6" y="333.0" width="104.9" height="22" rx="6" fill="#ffffff" stroke="#93c5fd" stroke-width="1.2" />
+    <text x="745" y="348.2" fill="#1d4ed8" font-size="11.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="600" text-anchor="middle">«读取手动改色»</text>
+    <rect x="374.8" y="545.0" width="80.4" height="22" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1.2" />
+    <text x="415" y="560.2" fill="#1e293b" font-size="11.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="600" text-anchor="middle">«透传主题»</text>
+    <rect x="374.8" y="459.0" width="80.4" height="22" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1.2" />
+    <text x="415.0" y="474.2" fill="#1e293b" font-size="11.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="600" text-anchor="middle">«合并覆盖»</text>
+    <rect x="1009.0" y="333.0" width="190.1" height="22" rx="6" fill="#ffffff" stroke="#fca5a5" stroke-width="1.2" />
+    <text x="1104" y="348.2" fill="#b91c1c" font-size="11.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="600" text-anchor="middle">«现状断点 · 未驱动 CSS 变量»</text>
+    <rect x="277.0" y="725.0" width="186.0" height="22" rx="6" fill="#ffffff" stroke="#c4b5fd" stroke-width="1.2" />
+    <text x="370" y="740.2" fill="#5b21b6" font-size="11.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="600" text-anchor="middle">«显式 JS API 注入» uniforms</text>
+    <rect x="636.4" y="725.0" width="147.1" height="22" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1.2" />
+    <text x="710" y="740.2" fill="#1e293b" font-size="11.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="600" text-anchor="middle">«仅写 --rv-bg + 图例»</text>
+    <rect x="1264.3" y="725.0" width="91.4" height="22" rx="6" fill="#ffffff" stroke="#93c5fd" stroke-width="1.2" />
+    <text x="1310" y="740.2" fill="#1d4ed8" font-size="11.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="600" text-anchor="middle">«:root 继承»</text>
+    <rect x="1026.7" y="736.0" width="154.6" height="22" rx="6" fill="#ffffff" stroke="#fca5a5" stroke-width="1.2" />
+    <text x="1104.0" y="751.2" fill="#b91c1c" font-size="11.8" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="600" text-anchor="middle">«.rv 独立变量 + 硬编码»</text>
+  </g>
+  <g id="chrome">
+    <rect x="28" y="108" width="1364" height="40" rx="8" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" />
+    <text x="44" y="132.5" fill="#64748b" font-size="12.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="700">节点:</text>
+    <rect x="88" y="119" width="10" height="18" rx="2.5" fill="#1d4ed8" />
+    <text x="103" y="132.5" fill="#334155" font-size="12.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="500">数据格式</text>
+    <rect x="172.0" y="119" width="10" height="18" rx="2.5" fill="#0f766e" />
+    <text x="187.0" y="132.5" fill="#334155" font-size="12.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="500">逻辑模块</text>
+    <rect x="256.0" y="119" width="10" height="18" rx="2.5" fill="#5b21b6" />
+    <text x="271.0" y="132.5" fill="#334155" font-size="12.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="500">独立线程</text>
+    <rect x="340.0" y="119" width="10" height="18" rx="2.5" fill="#b45309" />
+    <text x="355.0" y="132.5" fill="#334155" font-size="12.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="500">文件/表/样式</text>
+    <rect x="450.75" y="119" width="10" height="18" rx="2.5" fill="#047857" />
+    <text x="465.8" y="132.5" fill="#334155" font-size="12.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="500">渲染输出</text>
+    <line x1="534.75" y1="117" x2="534.75" y2="139" stroke="#e2e8f0" stroke-width="1.5" />
+    <text x="552.8" y="132.5" fill="#64748b" font-size="12.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="700">连线:</text>
+    <line x1="596.75" y1="128" x2="626.75" y2="128" stroke="#334155" stroke-width="2.2" marker-end="url(#arrow-flow)" />
+    <text x="634.8" y="132.5" fill="#334155" font-size="12.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="500">数据流 / 调用</text>
+    <line x1="732.5" y1="128" x2="762.5" y2="128" stroke="#6d28d9" stroke-width="2.5" marker-end="url(#arrow-repr)" />
+    <text x="770.5" y="132.5" fill="#334155" font-size="12.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="500">跨线程 / 数据表示</text>
+    <line x1="893.75" y1="128" x2="923.75" y2="128" stroke="#2563eb" stroke-width="1.9" stroke-dasharray="6 4" marker-end="url(#arrow-dep)" />
+    <text x="931.8" y="132.5" fill="#334155" font-size="12.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="500">代码依赖 / 查表</text>
+    <line x1="1042.25" y1="128" x2="1072.25" y2="128" stroke="#0f766e" stroke-width="2.0" stroke-dasharray="5 4" marker-end="url(#arrow-event)" />
+    <text x="1080.2" y="132.5" fill="#334155" font-size="12.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="500">事件回调解耦</text>
+    <line x1="1174.75" y1="128" x2="1204.75" y2="128" stroke="#dc2626" stroke-width="2.2" stroke-dasharray="6 4" marker-end="url(#arrow-warn)" />
+    <text x="1212.8" y="132.5" fill="#334155" font-size="12.5" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="500">现状断点 / 未打通</text>
+    <line x1="28" y1="988" x2="1392" y2="988" stroke="#cbd5e1" stroke-width="1" />
+    <text x="28" y="1014" fill="#64748b" font-size="13" font-family="'Microsoft YaHei', 'PingFang SC', 'Segoe UI', 'Noto Sans CJK SC', sans-serif" font-weight="500">改造启示：不要直接改 src/replay/theme.ts（会被上游覆盖）；应在站点维护区建立“站点主题注册表（组合 ReplayTheme + UI CSS Tokens）”，并把 viewer.css 硬编码收拢到 --rv-*。</text>
+  </g>
+</svg>

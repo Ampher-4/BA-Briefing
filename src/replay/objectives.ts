@@ -1,6 +1,5 @@
-// 目标区：沿真实轮廓贴地的一圈亮边，外加向上衰减的透明光幕。中立为白色，占领后换成阵营色。
-// 区域名和归属是两个字段：名为 Alpha 的目标区可以被 Bravo 占领。
-// 几何写法取自 BriefingAtlas-Replay 设计预览的 terrain.js（objectiveRim），颜色改为 uniform，换归属不重建网格。
+// 目标区：沿真实轮廓贴地的发光边线与透明光幕 + AC7 平行斜纹填充 + 中心立柱与悬浮菱形信标。
+// 中立为钢青色，占领后按 Alpha（冰青）/ Bravo（洋红粉）高亮。
 
 import {
   AdditiveBlending,
@@ -13,6 +12,7 @@ import {
   LineBasicMaterial,
   Mesh,
   ShaderMaterial,
+  ShapeUtils,
   Vector2,
   Vector3,
   type Scene,
@@ -29,7 +29,14 @@ export interface ZoneShape {
   outline: [number, number][];
 }
 
-interface ZoneEntry { shape: ZoneShape; group: Group; color: Color; owner: ZoneOwner; anchor: Vector3 }
+interface ZoneEntry {
+  shape: ZoneShape;
+  group: Group;
+  color: Color;
+  hatchMat: ShaderMaterial;
+  owner: ZoneOwner;
+  anchor: Vector3;
+}
 
 const rimMaterial = (color: Color) => new ShaderMaterial({
   uniforms: { uColor: { value: color } },
@@ -42,6 +49,32 @@ const rimMaterial = (color: Color) => new ShaderMaterial({
     varying vec2 vGlow;
     void main() {
       gl_FragColor = vec4(uColor * vGlow.x, vGlow.y);
+      #include <colorspace_fragment>
+    }`,
+  transparent: true,
+  depthWrite: false,
+  side: DoubleSide,
+  blending: AdditiveBlending,
+});
+
+const hatchMaterial = (color: Color) => new ShaderMaterial({
+  uniforms: { uColor: { value: color }, uStrength: { value: 0.2 } },
+  vertexShader: /* glsl */ `
+    varying vec2 vSurface;
+    void main() {
+      vSurface = position.xz;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }`,
+  fragmentShader: /* glsl */ `
+    uniform vec3 uColor;
+    uniform float uStrength;
+    varying vec2 vSurface;
+    void main() {
+      float pattern = (vSurface.x + vSurface.y * 0.8) * 0.028;
+      float edge = abs(fract(pattern) - 0.5);
+      float stripe = 1.0 - smoothstep(0.11, 0.11 + max(fwidth(pattern), 0.02), edge);
+      float alpha = (0.06 + stripe * 0.28) * uStrength;
+      gl_FragColor = vec4(uColor * (1.15 + stripe * 0.35), alpha);
       #include <colorspace_fragment>
     }`,
   transparent: true,
@@ -79,9 +112,52 @@ function rim(points: Vector3[], color: Color, halfWidth: number, curtain: number
   mesh.renderOrder = 2;
   const top = new Line(
     new BufferGeometry().setFromPoints([...points, points[0]].map(p => new Vector3(p.x, p.y + 3.2, p.z))),
-    new LineBasicMaterial({ color, transparent: true, opacity: 0.85 }),
+    new LineBasicMaterial({ color, transparent: true, opacity: 0.88 }),
   );
   return [mesh, top];
+}
+
+function buildHatchAndBeacon(outline: [number, number][], points: Vector3[], cx: number, cz: number, groundY: number, color: Color) {
+  const hatchMat = hatchMaterial(color);
+  const items: (Mesh | Line)[] = [];
+
+  if (outline.length >= 3) {
+    const elevation = Math.max(...points.map(p => p.y), groundY) + 1.8;
+    const shape2d = outline.map(([x, z]) => new Vector2(x, z));
+    const tris = ShapeUtils.triangulateShape(shape2d, []);
+    if (tris.length > 0) {
+      const flat = outline.map(([x, z]) => new Vector3(x, elevation, z));
+      const fillGeo = new BufferGeometry().setFromPoints(flat);
+      fillGeo.setIndex(tris.flat());
+      const fillMesh = new Mesh(fillGeo, hatchMat);
+      fillMesh.renderOrder = 1.5;
+      items.push(fillMesh);
+    }
+  }
+
+  // AC7 中心立柱与悬浮菱形信标
+  const baseY = groundY + 3;
+  const pinY = groundY + 72;
+  const w = 22;
+  const stem = new Line(
+    new BufferGeometry().setFromPoints([new Vector3(cx, baseY, cz), new Vector3(cx, pinY, cz)]),
+    new LineBasicMaterial({ color, transparent: true, opacity: 0.82 }),
+  );
+  stem.renderOrder = 4;
+  const diamond = new Line(
+    new BufferGeometry().setFromPoints([
+      new Vector3(cx - w, pinY, cz),
+      new Vector3(cx, pinY, cz + w),
+      new Vector3(cx + w, pinY, cz),
+      new Vector3(cx, pinY, cz - w),
+      new Vector3(cx - w, pinY, cz),
+    ]),
+    new LineBasicMaterial({ color, transparent: true, opacity: 0.95 }),
+  );
+  diamond.renderOrder = 4;
+  items.push(stem, diamond);
+
+  return { items, hatchMat, pinY };
 }
 
 export class ObjectiveLayer {
@@ -106,10 +182,13 @@ export class ObjectiveLayer {
       const color = new Color(this.theme.objective.neutral);
       const group = new Group();
       group.add(...rim(pts, color, halfWidth, curtain));
-      this.scene.add(group);
       const cx = shape.outline.reduce((s, p) => s + p[0], 0) / shape.outline.length;
       const cz = shape.outline.reduce((s, p) => s + p[1], 0) / shape.outline.length;
-      this.zones.set(shape.id, { shape, group, color, owner: "neutral", anchor: new Vector3(cx, height(cx, cz) + 8, cz) });
+      const groundY = height(cx, cz);
+      const { items, hatchMat, pinY } = buildHatchAndBeacon(shape.outline, pts, cx, cz, groundY, color);
+      group.add(...items);
+      this.scene.add(group);
+      this.zones.set(shape.id, { shape, group, color, hatchMat, owner: "neutral", anchor: new Vector3(cx, pinY + 8, cz) });
     }
   }
 
@@ -122,6 +201,7 @@ export class ObjectiveLayer {
 
   private paint(z: ZoneEntry) {
     z.color.set(this.theme.objective[z.owner]);
+    z.hatchMat.uniforms.uStrength.value = z.owner === "neutral" ? 0.22 : 1.0;
     z.group.traverse(o => { if (o instanceof Line) (o.material as LineBasicMaterial).color.copy(z.color); });
   }
 
