@@ -1,10 +1,12 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { Color, HalfFloatType, PerspectiveCamera, Scene, Vector3, type WebGLRenderer, type WebGLRenderTarget } from "three";
 import { describe, expect, it } from "vitest";
 
 import { compute45LeaderPoints } from "../src/ac7-ui";
 import { readArchive } from "../src/import/archive";
 import { ac7Theme, computeGridSpec, marchContours, minimapToWorld, prepareScene, replayThemes, resolveUnitIcon, worldToMinimap } from "../src/replay";
+import { Ac7PostPipeline, createAc7PostRenderTarget, createAc7SceneRenderTarget, defaultAc7PostTuning } from "../src/replay/ac7-post";
 import { teamPalette } from "../src/replay/player-palette";
 
 describe("AC7 theme & palette", () => {
@@ -153,5 +155,114 @@ describe("Local sample replay smoke check", () => {
 
     const prepared = prepareScene(file);
     expect(prepared.byId.size).toBe(file.units.length);
+  });
+});
+
+describe("AC7 post-processing render target & MSAA resolve discipline", () => {
+  it("configures scene target as 4x MSAA color-only resolve and post targets as 1x non-MSAA without depth/stencil", () => {
+    const sceneRt = createAc7SceneRenderTarget(1920.4, 1080.2);
+    expect(sceneRt.width).toBe(1920);
+    expect(sceneRt.height).toBe(1080);
+    expect(sceneRt.texture.type).toBe(HalfFloatType);
+    expect(sceneRt.samples).toBe(4);
+    expect(sceneRt.depthBuffer).toBe(true);
+    expect(sceneRt.stencilBuffer).toBe(true);
+    expect(sceneRt.resolveDepthBuffer).toBe(false);
+    expect(sceneRt.resolveStencilBuffer).toBe(false);
+    expect(sceneRt.storeMultisampledDepthBuffer).toBe(false);
+    expect(sceneRt.storeMultisampledStencilBuffer).toBe(false);
+    sceneRt.dispose();
+
+    const postRt = createAc7PostRenderTarget(0, -10, "Ac7Post.test");
+    expect(postRt.width).toBe(1);
+    expect(postRt.height).toBe(1);
+    expect(postRt.texture.name).toBe("Ac7Post.test");
+    expect(postRt.texture.type).toBe(HalfFloatType);
+    expect(postRt.samples).toBe(0);
+    expect(postRt.depthBuffer).toBe(false);
+    expect(postRt.stencilBuffer).toBe(false);
+    postRt.dispose();
+  });
+
+  it("triggers exactly 1 color-only MSAA resolve per frame across all Bloom/DOF toggle combinations", () => {
+    let currentTarget: WebGLRenderTarget | null = null;
+    const clearColor = new Color(0x02060e);
+    let clearAlpha = 1;
+    const boundTargets: Array<WebGLRenderTarget | null> = [];
+    const msaaResolves: WebGLRenderTarget[] = [];
+
+    const mockRenderer = {
+      autoClear: true,
+      autoClearColor: true,
+      autoClearDepth: true,
+      autoClearStencil: true,
+      outputColorSpace: "srgb",
+      toneMapping: 0,
+      toneMappingExposure: 1,
+      getRenderTarget: () => currentTarget,
+      setRenderTarget: (rt: WebGLRenderTarget | null) => {
+        // Mirror WebGLRenderer: switching away from a multisampled target triggers an MSAA blit resolve.
+        if (currentTarget && currentTarget.samples > 0 && currentTarget !== rt) {
+          msaaResolves.push(currentTarget);
+        }
+        currentTarget = rt;
+        boundTargets.push(rt);
+      },
+      getClearColor: (target: Color) => target.copy(clearColor),
+      setClearColor: (color: Color | number, alpha?: number) => {
+        if (typeof color === "number") clearColor.setHex(color);
+        else clearColor.copy(color);
+        if (alpha !== undefined) clearAlpha = alpha;
+      },
+      getClearAlpha: () => clearAlpha,
+      setClearAlpha: (alpha: number) => { clearAlpha = alpha; },
+      clear: () => {},
+      clearDepth: () => {},
+      render: () => {},
+    } as unknown as WebGLRenderer;
+
+    const scene = new Scene();
+    const camera = new PerspectiveCamera(45, 16 / 9, 1, 5000);
+    camera.position.set(0, 500, 500);
+    camera.lookAt(0, 0, 0);
+
+    const pipeline = new Ac7PostPipeline(mockRenderer, scene, camera, 1280, 720, 1.5);
+    const combos: Array<[boolean, boolean]> = [
+      [true, true],
+      [true, false],
+      [false, true],
+      [false, false],
+    ];
+
+    for (const [bloomEnabled, dofEnabled] of combos) {
+      boundTargets.length = 0;
+      msaaResolves.length = 0;
+      pipeline.applyTuning({
+        bloom: { ...defaultAc7PostTuning.bloom, enabled: bloomEnabled },
+        dof: { ...defaultAc7PostTuning.dof, enabled: dofEnabled },
+      });
+      pipeline.render(camera, new Vector3(0, 0, 0), 1000);
+
+      // Strictly 1 MSAA resolve per frame, exclusively from the color-only scene target.
+      expect(msaaResolves).toHaveLength(1);
+      expect(msaaResolves[0].texture.name).toBe("Ac7Post.scene");
+      expect(msaaResolves[0].samples).toBe(4);
+      expect(msaaResolves[0].resolveDepthBuffer).toBe(false);
+      expect(msaaResolves[0].resolveStencilBuffer).toBe(false);
+
+      // No post-processing render target should use MSAA or Depth/Stencil.
+      for (const rt of boundTargets) {
+        if (!rt || rt.texture.name === "Ac7Post.scene") continue;
+        expect(rt.samples).toBe(0);
+        expect(rt.depthBuffer).toBe(false);
+        expect(rt.stencilBuffer).toBe(false);
+      }
+
+      // Final draw renders to screen and restores prevTarget (null).
+      expect(currentTarget).toBeNull();
+    }
+
+    pipeline.setSize(800, 600, 2);
+    pipeline.dispose();
   });
 });

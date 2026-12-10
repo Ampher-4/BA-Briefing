@@ -1,9 +1,13 @@
-// 《皇牌空战 7》后期渲染管线：UnrealBloom 泛光 + 三维焦平面分离式光学散景景深（DOF）+ OutputPass。
-// 渲染目标显式开启 stencilBuffer 与 4× MSAA，确保驻守建筑模板描边与 1px 细网格/等高线同时清晰。
+// 《皇牌空战 7》后期渲染管线：
+// - 3D 场景渲染目标（sceneTarget）保留 4× MSAA + Depth/Stencil 以保证 1px 细网格与驻守建筑模板描边，
+//   并显式关闭 resolveDepthBuffer / resolveStencilBuffer（后处理不读深度/模板，避免 ANGLE D3D11 模板 Resolve 慢路径）。
+// - 后续 Bloom 回写与两遍分离式 DOF 全程在无 MSAA、无 Depth/Stencil 的 1× HalfFloat 纹理上 ping-pong，
+//   每帧严格只发生 1 次 COLOR_BUFFER_BIT 硬件 MSAA Resolve，同时显存占用大幅下降。
 
 import {
   HalfFloatType,
   Matrix4,
+  NoBlending,
   OrthographicCamera,
   Vector2,
   Vector3,
@@ -12,11 +16,11 @@ import {
   type Scene,
   type WebGLRenderer,
 } from "three";
-import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { CopyShader } from "three/addons/shaders/CopyShader.js";
 
 export interface BloomParams {
   enabled: boolean;
@@ -184,67 +188,112 @@ function makeSeparableDofShader(axis: [number, number]) {
   };
 }
 
+/** 3D 场景专用渲染目标：4× MSAA + Depth/Stencil，仅 Resolve 颜色缓冲。 */
+export function createAc7SceneRenderTarget(width: number, height: number) {
+  const rt = new WebGLRenderTarget(Math.max(1, Math.round(width)), Math.max(1, Math.round(height)), {
+    type: HalfFloatType,
+    depthBuffer: true,
+    stencilBuffer: true,
+    samples: 4,
+    resolveDepthBuffer: false,
+    resolveStencilBuffer: false,
+    storeMultisampledDepthBuffer: false,
+    storeMultisampledStencilBuffer: false,
+  });
+  rt.texture.name = "Ac7Post.scene";
+  return rt;
+}
+
+/** 后处理 ping-pong 专用渲染目标：1× 非 MSAA、无 Depth/Stencil，避免多余 MSAA Resolve 与显存浪费。 */
+export function createAc7PostRenderTarget(width: number, height: number, name = "Ac7Post.post") {
+  const rt = new WebGLRenderTarget(Math.max(1, Math.round(width)), Math.max(1, Math.round(height)), {
+    type: HalfFloatType,
+    depthBuffer: false,
+    stencilBuffer: false,
+    samples: 0,
+  });
+  rt.texture.name = name;
+  return rt;
+}
+
 export class Ac7PostPipeline {
-  private composer: EffectComposer;
+  private renderer: WebGLRenderer;
+  private sceneTarget: WebGLRenderTarget;
+  private postTargetA: WebGLRenderTarget;
+  private postTargetB: WebGLRenderTarget;
   private scenePass: RenderPass;
+  private copyPass: ShaderPass;
   private bloomPass: UnrealBloomPass;
   private dofPasses: [ShaderPass, ShaderPass];
+  private outputPass: OutputPass;
+  private bloomEnabled = defaultAc7PostTuning.bloom.enabled;
+  private dofEnabled = defaultAc7PostTuning.dof.enabled;
   private viewProj = new Matrix4();
   private invViewProj = new Matrix4();
   private camForward = new Vector3();
 
   constructor(renderer: WebGLRenderer, scene: Scene, camera: Camera, width: number, height: number, pixelRatio: number) {
-    const rt = new WebGLRenderTarget(
-      Math.max(1, Math.round(width * pixelRatio)),
-      Math.max(1, Math.round(height * pixelRatio)),
-      { type: HalfFloatType, depthBuffer: true, stencilBuffer: true, samples: 4 },
-    );
-    this.composer = new EffectComposer(renderer, rt);
-    this.composer.renderTarget1.stencilBuffer = true;
-    this.composer.renderTarget2.stencilBuffer = true;
-    this.composer.setPixelRatio(pixelRatio);
-    this.composer.setSize(width, height);
+    this.renderer = renderer;
+    const rw = Math.max(1, Math.round(width * pixelRatio));
+    const rh = Math.max(1, Math.round(height * pixelRatio));
+
+    this.sceneTarget = createAc7SceneRenderTarget(rw, rh);
+    this.postTargetA = createAc7PostRenderTarget(rw, rh, "Ac7Post.postA");
+    this.postTargetB = createAc7PostRenderTarget(rw, rh, "Ac7Post.postB");
 
     this.scenePass = new RenderPass(scene, camera);
+    this.scenePass.renderToScreen = false;
+
+    this.copyPass = new ShaderPass(CopyShader);
+    this.copyPass.material.blending = NoBlending;
+    this.copyPass.material.depthTest = false;
+    this.copyPass.material.depthWrite = false;
+    this.copyPass.renderToScreen = false;
+
     const b = defaultAc7PostTuning.bloom;
-    this.bloomPass = new UnrealBloomPass(
-      new Vector2(Math.max(1, width * pixelRatio), Math.max(1, height * pixelRatio)),
-      b.strength,
-      b.radius,
-      b.threshold,
-    );
+    this.bloomPass = new UnrealBloomPass(new Vector2(rw, rh), b.strength, b.radius, b.threshold);
+    this.bloomPass.renderToScreen = false;
+
     this.dofPasses = [
       new ShaderPass(makeSeparableDofShader([1, 0])),
       new ShaderPass(makeSeparableDofShader([0, 1])),
     ];
-    this.composer.addPass(this.scenePass);
-    this.composer.addPass(this.bloomPass);
-    this.composer.addPass(this.dofPasses[0]);
-    this.composer.addPass(this.dofPasses[1]);
-    this.composer.addPass(new OutputPass());
+    for (const pass of this.dofPasses) {
+      pass.material.depthTest = false;
+      pass.material.depthWrite = false;
+      pass.renderToScreen = false;
+    }
+
+    this.outputPass = new OutputPass();
+    this.outputPass.renderToScreen = true;
+
     this.setSize(width, height, pixelRatio);
     this.applyTuning(defaultAc7PostTuning);
   }
 
   setSize(width: number, height: number, pixelRatio: number) {
-    const w = Math.max(1, width);
-    const h = Math.max(1, height);
-    this.composer.setPixelRatio(pixelRatio);
-    this.composer.setSize(w, h);
-    this.bloomPass.resolution.set(Math.max(1, Math.round(w * pixelRatio)), Math.max(1, Math.round(h * pixelRatio)));
+    const rw = Math.max(1, Math.round(Math.max(1, width) * pixelRatio));
+    const rh = Math.max(1, Math.round(Math.max(1, height) * pixelRatio));
+    this.sceneTarget.setSize(rw, rh);
+    this.postTargetA.setSize(rw, rh);
+    this.postTargetB.setSize(rw, rh);
+    this.bloomPass.resolution.set(rw, rh);
+    this.bloomPass.setSize(rw, rh);
     for (const pass of this.dofPasses) {
-      pass.uniforms.uResolution.value.set(w * pixelRatio, h * pixelRatio);
+      pass.uniforms.uResolution.value.set(rw, rh);
       pass.uniforms.uPixelRatio.value = pixelRatio;
     }
   }
 
   applyTuning(tuning: Ac7PostTuning) {
+    this.bloomEnabled = tuning.bloom.enabled;
     this.bloomPass.enabled = tuning.bloom.enabled;
     this.bloomPass.strength = tuning.bloom.strength;
     this.bloomPass.radius = tuning.bloom.radius;
     this.bloomPass.threshold = tuning.bloom.threshold;
+    this.dofEnabled = tuning.dof.enabled && tuning.dof.maxBlur > 0.05;
     for (const pass of this.dofPasses) {
-      pass.enabled = tuning.dof.enabled && tuning.dof.maxBlur > 0.05;
+      pass.enabled = this.dofEnabled;
       pass.uniforms.uMaxBlur.value = tuning.dof.maxBlur;
       pass.uniforms.uFocusRange.value = tuning.dof.focusRange;
       pass.uniforms.uFocusOffset.value = tuning.dof.focusOffset;
@@ -255,27 +304,60 @@ export class Ac7PostPipeline {
   }
 
   render(camera: Camera, focus: Vector3, viewDistance: number) {
+    const prevTarget = this.renderer.getRenderTarget();
+
+    // 1. 3D 场景渲染到 4× MSAA + Depth/Stencil 目标（驻守建筑模板描边在此完成）
     this.scenePass.camera = camera;
-    camera.updateMatrixWorld();
-    this.viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-    this.invViewProj.copy(this.viewProj).invert();
-    const isOrtho = camera instanceof OrthographicCamera;
-    const dist = isOrtho ? viewDistance : camera.position.distanceTo(focus);
-    camera.getWorldDirection(this.camForward);
-    for (const pass of this.dofPasses) {
-      pass.uniforms.uIsOrtho.value = isOrtho ? 1 : 0;
-      pass.uniforms.uInvViewProj.value.copy(this.invViewProj);
-      pass.uniforms.uCameraPos.value.copy(camera.position);
-      pass.uniforms.uFocusPoint.value.copy(focus);
-      pass.uniforms.uCamForward.value.copy(this.camForward);
-      pass.uniforms.uFocusY.value = focus.y;
-      pass.uniforms.uFocusDist.value = Math.max(dist, 1);
+    this.scenePass.render(this.renderer, this.postTargetA, this.sceneTarget, 0, false);
+
+    let readBuffer: WebGLRenderTarget = this.sceneTarget;
+    let writeBuffer: WebGLRenderTarget = this.postTargetA;
+
+    // 2. Bloom 阶段：先把已 Resolve（仅 COLOR_BUFFER_BIT，唯一 1 次）的场景颜色拷入 1× 非 MSAA 纹理，
+    //    让 UnrealBloomPass 的叠加写回落在非 MSAA 的 postTargetA 上，避免对 sceneTarget 触发第 2 次 MSAA Resolve。
+    if (this.bloomEnabled) {
+      this.copyPass.render(this.renderer, this.postTargetA, this.sceneTarget, 0, false);
+      this.bloomPass.render(this.renderer, this.postTargetB, this.postTargetA, 0, false);
+      readBuffer = this.postTargetA;
+      writeBuffer = this.postTargetB;
     }
-    this.composer.render();
+
+    // 3. 分离式三维焦平面 DOF 阶段：全程在 1× 非 MSAA 纹理上 ping-pong（0 次 Resolve）
+    if (this.dofEnabled) {
+      camera.updateMatrixWorld();
+      this.viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      this.invViewProj.copy(this.viewProj).invert();
+      const isOrtho = camera instanceof OrthographicCamera;
+      const dist = isOrtho ? viewDistance : camera.position.distanceTo(focus);
+      camera.getWorldDirection(this.camForward);
+      for (const pass of this.dofPasses) {
+        pass.uniforms.uIsOrtho.value = isOrtho ? 1 : 0;
+        pass.uniforms.uInvViewProj.value.copy(this.invViewProj);
+        pass.uniforms.uCameraPos.value.copy(camera.position);
+        pass.uniforms.uFocusPoint.value.copy(focus);
+        pass.uniforms.uCamForward.value.copy(this.camForward);
+        pass.uniforms.uFocusY.value = focus.y;
+        pass.uniforms.uFocusDist.value = Math.max(dist, 1);
+        pass.render(this.renderer, writeBuffer, readBuffer, 0, false);
+        const nextRead = writeBuffer;
+        writeBuffer = readBuffer === this.sceneTarget ? this.postTargetB : readBuffer;
+        readBuffer = nextRead;
+      }
+    }
+
+    // 4. 输出到屏幕（色调映射 + sRGB 转换）
+    this.outputPass.render(this.renderer, writeBuffer, readBuffer, 0, false);
+    this.renderer.setRenderTarget(prevTarget);
   }
 
   dispose() {
-    for (const pass of this.composer.passes) pass.dispose();
-    this.composer.dispose();
+    this.scenePass.dispose();
+    this.copyPass.dispose();
+    this.bloomPass.dispose();
+    for (const pass of this.dofPasses) pass.dispose();
+    this.outputPass.dispose();
+    this.sceneTarget.dispose();
+    this.postTargetA.dispose();
+    this.postTargetB.dispose();
   }
 }
