@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#02060e" />
+    <meta name="description" content="在浏览器里播放《Broken Arrow》的对局回放：单位轨迹、开火、击毁与目标区争夺。回放文件只在本机解析。" />
+    <title>BA-Briefing · 对局回放</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <script type="module" crossorigin src="./assets/index-D0kTsMiQ.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-CWqpfLCK.css">
+  </head>
+  <body data-lighting="blue">
+    <!-- 顶部悬浮 AC7 指令标尺栏（远离浏览器上/左/右边框，不含任何画面选项） -->
+    <header class="bar" aria-label="功能栏">
+      <div class="bar-sys">
+        <span class="micro-pill">TAC-LINK</span>
+        <span class="brand-name">BA-BRIEFING</span>
+        <span class="bar-telemetry" id="bar-telemetry">SYS // STANDBY</span>
+      </div>
+
+      <span class="bar-sep" aria-hidden="true"></span>
+
+      <nav class="bar-group" aria-label="核心功能">
+        <button class="bar-button" id="dock-toggle" type="button" aria-pressed="true" aria-controls="left-dock">总控栏</button>
+        <button class="bar-button bar-accent" id="quick-import" type="button">导入战报</button>
+        <a class="bar-button showcase" href="?showcase=10007718">展示对局</a>
+        <button class="bar-button" id="maps-open" type="button" aria-haspopup="dialog" aria-controls="map-preview">地图预览</button>
+        <button class="bar-button" id="models-open" type="button" aria-pressed="false">单位模型</button>
+        <button class="bar-button" id="trail-open" type="button" disabled>预览轨迹图</button>
+      </nav>
+
+      <div class="bar-group bar-right">
+        <span class="bar-sep" aria-hidden="true"></span>
+        <label class="bar-lang"><span>语言</span> <select id="language" aria-label="语言"><option value="zh-CN" lang="zh-CN">简体中文</option><option value="en" lang="en">English</option></select></label>
+        <a class="bar-button repo" href="https://github.com/JohnJinHM/BA-Briefing" target="_blank" rel="noreferrer">GitHub</a>
+      </div>
+    </header>
+
+    <main class="briefing-main">
+      <!-- 全屏无边框三维全息回放舞台（透出上下悬浮栏背后） -->
+      <section id="viewer" aria-label="回放"></section>
+
+      <!-- 两侧光学边缘拉丝灯效（与 04 实战地图一致，pointer-events: none） -->
+      <div class="optical-lights" aria-hidden="true">
+        <div class="lamp lamp-left">
+          <span class="lamp-wash"></span>
+          <span class="lamp-core"></span>
+          <span class="flare flare-wide"></span>
+          <span class="flare flare-mid"></span>
+          <span class="flare flare-sharp"></span>
+        </div>
+        <div class="lamp lamp-right">
+          <span class="lamp-wash"></span>
+          <span class="lamp-core"></span>
+          <span class="lamp-bokeh"></span>
+          <span class="flare flare-wide"></span>
+          <span class="flare flare-mid"></span>
+          <span class="flare flare-sharp"></span>
+        </div>
+      </div>
+
+      <!-- 45° 细折线引线画布、选中单位 3D 屏幕投影呼出条与 Alt+悬停武器射程标牌层 -->
+      <canvas class="leaders" id="ac7-leaders" aria-hidden="true"></canvas>
+      <div class="projection" id="ac7-callout" hidden aria-hidden="true"></div>
+      <div class="range-labels" id="ac7-range-labels" hidden aria-hidden="true"></div>
+
+      <!-- 标志性 AC7 全高五线纵向基准轴（距左屏边框留白，参考 04 实战地图与附件 2/3） -->
+      <div class="vertical-rail" aria-hidden="true">
+        <i></i><i></i><i></i><i></i><i></i>
+      </div>
+
+      <!-- 左侧全可折叠战术总控栏（紧贴五线基准轴右侧，折叠态仅几行极简细线） -->
+      <aside class="left-dock panel" id="left-dock" aria-label="战术简报总控栏">
+        <!-- 0. 顶部无框 BA 徽标与极简 2 行微遥测（对标附件 2/3/4） -->
+        <section class="rail-spec-head" aria-label="战术链路概览">
+          <div class="emblem" aria-hidden="true">
+            <span class="emblem-code">BA</span>
+            <svg class="emblem-wing" viewBox="0 0 28 24">
+              <path d="M2 21 L12 3 L26 2 L17 12 L23 13 L9 22 Z" fill="currentColor" opacity="0.92" />
+              <path d="M4 15 L14 6 L20 6" fill="none" stroke="#dff5ff" stroke-width="1.2" opacity="0.7" />
+            </svg>
+          </div>
+          <div class="micro-spec">
+            <div class="micro-bar">
+              <span class="micro-pill">TAC-LINK</span>
+              <span id="spec-match">STANDBY</span>
+              <button class="fold-all-btn" id="fold-all" type="button" hidden>收起全部</button>
+            </div>
+            <div class="micro-row"><span>SECTOR</span><strong id="spec-sector">STANDBY</strong></div>
+            <div class="micro-row"><span>CONTACTS</span><strong id="spec-contacts">0 / 0</strong></div>
+          </div>
+        </section>
+
+        <!-- 1. 对局信息与战报导入（默认折叠为单行细线） -->
+        <details class="ac7-entry op-section" id="fold-operation">
+          <summary class="ac7-entry-head">
+            <span class="ac7-entry-title">对局与导入</span>
+            <span class="ac7-code">OP-LOG</span>
+          </summary>
+          <div class="ac7-entry-body">
+            <div class="op-head">
+              <span class="op-name" id="op-name">STANDBY // AWAITING REPLAY</span>
+              <span class="op-glyph" aria-hidden="true">XIII»</span>
+            </div>
+            <div class="op-rule"></div>
+            <div id="match-card" hidden>
+              <dl id="match-info"></dl>
+            </div>
+            <h2 id="import-title" class="ac7-subhead">导入战报</h2>
+            <label class="drop" id="drop">
+              <input type="file" id="file" accept=".zip,application/zip" />
+              <strong>选择回放文件</strong>
+              <span>或把文件拖进页面</span>
+            </label>
+            <p class="import-status" id="import-status" role="status"></p>
+            <details class="path-hint">
+              <summary>游戏回放路径说明</summary>
+              <p class="note">游戏下载的回放在：</p>
+              <code class="path">%USERPROFILE%\AppData\LocalLow\SteelBalalaikaStudio\BrokenArrow\Downloads\Replays</code>
+              <p class="note">文件名形如 <code>ru_fight_&lt;比赛编号&gt;.replay.zip</code>。文件只在浏览器里解析，不会上传。</p>
+            </details>
+          </div>
+        </details>
+
+        <!-- 2. 统一层级化画面选项分区（默认折叠为单行细线，内部 01/02/03 子分组亦可逐层折叠） -->
+        <details class="ac7-entry vis-panel" id="visual-options">
+          <summary class="ac7-entry-head">
+            <span class="vis-title" id="options-title">画面选项</span>
+            <span class="ac7-code">VIS-CFG</span>
+          </summary>
+
+          <div class="ac7-entry-body vis-body">
+            <!-- 01 // 镜头与视口 -->
+            <details class="vis-group" open>
+              <summary class="vis-group-head">
+                <span class="vis-cat-idx">01</span>
+                <span id="vis-cat-viewport">镜头与视口</span>
+                <span class="ac7-code">VIEWPORT</span>
+              </summary>
+              <div class="vis-group-body">
+                <div id="projection-slot"></div>
+                <div class="vis-row vis-action-row">
+                  <span class="vis-label">视口操作</span>
+                  <div class="vis-actions">
+                    <button class="vis-btn" id="view-overview" type="button">回到总览</button>
+                    <button class="vis-btn" id="view-fullscreen" type="button">全屏显示</button>
+                  </div>
+                </div>
+              </div>
+            </details>
+
+            <!-- 02 // 战场图层（由 viewer.ts 挂载父子层级选项 + 回放配色触发槽） -->
+            <details class="vis-group" open>
+              <summary class="vis-group-head">
+                <span class="vis-cat-idx">02</span>
+                <span id="vis-cat-layers">战场图层</span>
+                <span class="ac7-code">LAYERS</span>
+              </summary>
+              <div class="vis-group-body">
+                <div id="replay-options"></div>
+                <div class="vis-node vis-palette-node">
+                  <div class="vis-row vis-parent">
+                    <span class="vis-label">回放配色</span>
+                    <span class="ac7-code">PALETTE</span>
+                  </div>
+                  <div class="vis-children vis-palette-children">
+                    <div class="vis-branch vis-palette-slot" id="palette-slot"></div>
+                  </div>
+                </div>
+              </div>
+            </details>
+
+            <!-- 03 // 光学与后期（泛光 / 景深 / 两侧灯效） -->
+            <details class="vis-group" open>
+              <summary class="vis-group-head">
+                <span class="vis-cat-idx">03</span>
+                <span id="vis-cat-optics">光学与后期</span>
+                <span class="ac7-code">OPTICS</span>
+              </summary>
+              <div class="vis-group-body">
+                <div class="vis-node">
+                  <label class="vis-row vis-parent">
+                    <input id="tune-bloom-on" type="checkbox" checked />
+                    <span class="vis-label">泛光</span>
+                    <span class="vis-state" id="tune-bloom-state">开</span>
+                  </label>
+                  <div class="vis-children" id="branch-bloom">
+                    <label class="vis-row vis-branch vis-slider">
+                      <span>强度</span>
+                      <input id="tune-bloom-strength" type="range" min="0" max="2" step="0.02" value="0.64" />
+                      <output for="tune-bloom-strength">0.64</output>
+                    </label>
+                    <label class="vis-row vis-branch vis-slider">
+                      <span>半径</span>
+                      <input id="tune-bloom-radius" type="range" min="0" max="1.2" step="0.02" value="0.34" />
+                      <output for="tune-bloom-radius">0.34</output>
+                    </label>
+                    <label class="vis-row vis-branch vis-slider">
+                      <span>阈值</span>
+                      <input id="tune-bloom-threshold" type="range" min="0" max="1.5" step="0.02" value="0.56" />
+                      <output for="tune-bloom-threshold">0.56</output>
+                    </label>
+                  </div>
+                </div>
+
+                <div class="vis-node">
+                  <label class="vis-row vis-parent">
+                    <input id="tune-dof-on" type="checkbox" checked />
+                    <span class="vis-label">景深</span>
+                    <span class="vis-state" id="tune-dof-state">开</span>
+                  </label>
+                  <div class="vis-children" id="branch-dof">
+                    <label class="vis-row vis-branch vis-slider">
+                      <span>虚化强度</span>
+                      <input id="tune-dof-blur" type="range" min="0" max="16" step="0.5" value="7.5" />
+                      <output for="tune-dof-blur">7.5</output>
+                    </label>
+                    <label class="vis-row vis-branch vis-slider">
+                      <span>合焦范围</span>
+                      <input id="tune-dof-range" type="range" min="0.04" max="0.65" step="0.01" value="0.22" />
+                      <output for="tune-dof-range">0.22</output>
+                    </label>
+                    <label class="vis-row vis-branch vis-slider">
+                      <span>焦距偏移</span>
+                      <input id="tune-dof-offset" type="range" min="-0.5" max="0.5" step="0.02" value="0" />
+                      <output for="tune-dof-offset">0.00</output>
+                    </label>
+                  </div>
+                </div>
+
+                <div class="vis-node">
+                  <label class="vis-row vis-parent vis-select-row">
+                    <span class="vis-label">两侧灯效</span>
+                    <select id="lighting-mode" aria-label="切换两侧灯光模式">
+                      <option value="blue">蓝光</option>
+                      <option value="red">红警</option>
+                      <option value="dual">双色</option>
+                    </select>
+                  </label>
+                  <div class="vis-children" id="branch-lamps">
+                    <label class="vis-row vis-branch vis-slider">
+                      <span>拉丝强度</span>
+                      <input id="tune-lamp-intensity" type="range" min="0" max="1.8" step="0.05" value="1.00" />
+                      <output for="tune-lamp-intensity">1.00</output>
+                    </label>
+                  </div>
+                </div>
+
+                <div class="vis-footer-row">
+                  <button class="tuning-reset" id="tune-reset" type="button">重置光学参数</button>
+                </div>
+              </div>
+            </details>
+          </div>
+        </details>
+
+        <!-- 3. 音效预览与 WebMCP 制作镜头（按需激活，同样支持折叠） -->
+        <details class="ac7-entry" id="audio-preview" hidden open aria-labelledby="audio-title">
+          <summary class="ac7-entry-head">
+            <span class="ac7-entry-title" id="audio-title">音效预览</span>
+            <span class="ac7-code">AUDIO</span>
+          </summary>
+          <div class="ac7-entry-body">
+            <div class="audio-actions" id="audio-chapters"></div>
+            <label class="audio-distance">单音试听距离
+              <select id="audio-distance"><option value="250">近 · 250 米</option><option value="1500">中 · 1,500 米</option><option value="6000">远 · 6,000 米</option></select>
+            </label>
+            <div class="audio-actions" id="audio-new-clips"></div>
+            <details class="audio-library"><summary>其他音效与片段</summary><div class="audio-actions" id="audio-other-chapters"></div><div class="audio-actions" id="audio-clips"></div></details>
+            <p class="note" id="audio-note" role="status" hidden></p>
+          </div>
+        </details>
+
+        <details class="ac7-entry" id="production-panel" hidden open aria-labelledby="production-title">
+          <summary class="ac7-entry-head">
+            <span class="ac7-entry-title" id="production-title">制作镜头</span>
+            <span class="ac7-code">SHOTS</span>
+          </summary>
+        </details>
+
+        <!-- 4. 操作指南（默认折叠为单行细线） -->
+        <details class="ac7-entry controls" id="fold-controls">
+          <summary class="ac7-entry-head">
+            <span class="ac7-entry-title" id="controls-title">操作</span>
+            <span class="ac7-code">INPUT</span>
+          </summary>
+          <div class="ac7-entry-body">
+            <p>触屏上单指拖动平移，双指捏合缩放、转动调整朝向。打开画面左下角的「单指旋转」后，左右拖动旋转，上下拖动调整俯仰。</p>
+            <p>鼠标左键拖动旋转，中键、右键或 Shift 拖动平移，滚轮缩放。点击或拖动右下角小地图可快速跳转视角。默认点选单位或在单位上向上滚轮即可跟随，向下滚轮、平移或双指操作退出跟随。</p>
+            <p>空格播放暂停，← → 前后五秒。F1 隐藏或显示界面。</p>
+            <p class="legal">支持 WebMCP。<br />非官方工具，与 Steel Balalaika 无关。地图与单位数据取自游戏文件，权利归原作者所有。</p>
+          </div>
+        </details>
+
+        <!-- 瞬时载入/报错提示条（平时隐藏，仅导入中或报错时显现） -->
+        <p class="dock-toast" id="dock-toast" role="status" hidden></p>
+      </aside>
+
+      <!-- 右上角选中单位情报观测窗（默认紧凑显示改装配置，点击查询具体信息向左展开双页档案，绝不遮挡右下角小地图） -->
+      <aside class="right-intel" id="right-intel" data-dossier="closed" hidden aria-labelledby="unit-title">
+        <section class="intel-dossier" id="unit-dossier" hidden aria-label="单位具体数值">
+          <div class="dossier-head">
+            <div class="dossier-head-title">
+              <span class="dossier-title">战术数值档案</span>
+              <span class="ac7-code">DOSSIER</span>
+            </div>
+            <div class="dossier-tabs" role="tablist" aria-label="信息分页">
+              <button class="dossier-tab active" id="dossier-tab-overview" type="button" role="tab" aria-selected="true" aria-controls="dossier-page-overview">火力总览</button>
+              <button class="dossier-tab" id="dossier-tab-detail" type="button" role="tab" aria-selected="false" aria-controls="dossier-page-detail">详细信息</button>
+            </div>
+          </div>
+          <div class="dossier-core-stats" id="dossier-core-stats"></div>
+          <div class="dossier-page" id="dossier-page-overview" role="tabpanel" aria-labelledby="dossier-tab-overview"></div>
+          <div class="dossier-page" id="dossier-page-detail" role="tabpanel" aria-labelledby="dossier-tab-detail" hidden></div>
+        </section>
+
+        <div class="intel-primary">
+          <div class="intel-head">
+            <div class="intel-head-main">
+              <h2 id="unit-title">选中单位</h2>
+              <span class="intel-obs">SAT VISUAL OBSERVATION</span>
+            </div>
+            <span class="intel-glyph" aria-hidden="true">XIII»</span>
+            <button class="intel-close" id="unit-close" type="button" title="取消选中" aria-label="取消选中">×</button>
+          </div>
+
+          <div class="intel-subbar">
+            <span class="intel-pill" id="unit-team-pill">CONTACT</span>
+            <span class="intel-id" id="unit-id">#—</span>
+            <span class="intel-cost" id="unit-cost"></span>
+            <span class="intel-coords" id="unit-coords">X:— Z:—</span>
+          </div>
+
+          <div class="intel-frame" id="intel-frame">
+            <canvas id="unit-recon-canvas" class="intel-recon-canvas" aria-hidden="true"></canvas>
+            <span class="intel-reticle-tag" id="unit-reticle-tag">LOCKED</span>
+          </div>
+
+          <div class="intel-bars" aria-hidden="true">
+            <span class="intel-bar-left"></span>
+            <span class="intel-bar-right"></span>
+          </div>
+
+          <div class="intel-supply" id="supply-wrap" hidden>
+            <strong id="supply-weight"></strong>
+          </div>
+
+          <div class="intel-body" id="unit-body" hidden>
+            <div class="unit-banner">
+              <strong id="unit-name"></strong>
+              <span id="unit-owner"></span>
+            </div>
+
+            <div class="intel-gauges">
+              <div class="intel-gauge">
+                <div class="intel-gauge-head"><span>血量</span><strong id="unit-hp">—</strong></div>
+                <div class="intel-gauge-track"><i id="unit-hp-bar"></i></div>
+              </div>
+              <div class="intel-gauge">
+                <div class="intel-gauge-head"><span>压制</span><strong id="unit-stress">—</strong></div>
+                <div class="intel-gauge-track intel-gauge-stress"><i id="unit-stress-bar"></i></div>
+              </div>
+            </div>
+
+            <dl class="intel-dl">
+              <dt>兵种</dt><dd id="unit-kind"></dd>
+              <dt>状态</dt><dd id="unit-life"></dd>
+              <dt>部件</dt><dd id="unit-components"></dd>
+            </dl>
+
+            <div class="intel-mods" id="unit-mods" hidden>
+              <div class="intel-mods-head">
+                <span>改装配置</span>
+                <span class="ac7-code">LOADOUT</span>
+              </div>
+              <div class="intel-mods-list" id="unit-mods-list"></div>
+            </div>
+
+            <button class="intel-dossier-btn" id="unit-dossier-toggle" type="button" aria-expanded="false" aria-controls="unit-dossier" hidden>查询单位具体信息</button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- 右下角卫星光学小地图总览（还原 themes/ac7briefing Demo 无外框风格，可点击/拖动跳转镜头，不牵线） -->
+      <aside class="sat-window" id="sat-window" aria-label="小地图总览">
+        <div class="sat-head">
+          <span class="sat-title">SECTOR RECON - SAT VISUAL OBSERVATION</span>
+          <span class="sat-glyph" aria-hidden="true">XIII»</span>
+        </div>
+        <div class="sat-subbar">
+          <span>OPTICAL FEED</span>
+          <span id="sat-map-name">STANDBY</span>
+        </div>
+        <div class="sat-frame" id="sat-frame" role="application" aria-label="小地图总览，点击或拖动跳转视角" tabindex="0">
+          <img id="sat-img" alt="" hidden />
+          <canvas id="sat-canvas" class="sat-canvas" aria-hidden="true"></canvas>
+          <span class="locator-camera" id="sat-camera" hidden aria-hidden="true"></span>
+        </div>
+        <div class="sat-footer">
+          <div class="sat-col">
+            <span class="sat-chip">LOCKED</span>
+            <span id="sat-coords">X: — Z: —</span>
+            <span id="sat-span">SPAN: —</span>
+          </div>
+          <div class="sat-col sat-col-right">
+            <span class="sat-chip">TRACKING</span>
+            <span id="sat-targets">TGT ×0</span>
+            <span id="sat-units">UNIT ×0</span>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <dialog id="map-preview" aria-labelledby="map-preview-title">
+      <header class="map-preview-head">
+        <h2 id="map-preview-title">地图预览</h2>
+        <select id="map-choice" aria-label="选择地图" disabled></select>
+        <button id="map-close" type="button" aria-label="关闭地图预览">关闭</button>
+      </header>
+      <div class="map-preview-stage">
+        <div id="map-canvas"></div>
+        <div id="map-labels" aria-hidden="true"></div>
+        <div class="map-message"><span id="map-status" role="status"></span><button id="map-retry" type="button" hidden>重试</button></div>
+      </div>
+      <footer class="map-preview-tools">
+        <button id="map-overview" type="button">目标区总览</button>
+        <button id="map-full" type="button">完整地图</button>
+        <button id="map-orbit" type="button" aria-pressed="false">单指旋转</button>
+        <span class="map-mouse-help">左键旋转 · 右键平移 · 滚轮缩放</span>
+        <div class="map-zoom">
+          <button id="map-minus" type="button" aria-label="缩小地图">−</button>
+          <button id="map-plus" type="button" aria-label="放大地图">+</button>
+        </div>
+      </footer>
+    </dialog>
+    <div class="drop-overlay" id="drop-overlay" hidden><p>松开以导入回放</p></div>
+  </body>
+</html>
