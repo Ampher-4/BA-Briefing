@@ -58,9 +58,10 @@
         </div>
       </div>
 
-      <!-- 45° 细折线引线画布与选中单位 3D 屏幕投影呼出条 -->
+      <!-- 45° 细折线引线画布、选中单位 3D 屏幕投影呼出条与 Alt+悬停武器射程标牌层 -->
       <canvas class="leaders" id="ac7-leaders" aria-hidden="true"></canvas>
       <div class="projection" id="ac7-callout" hidden aria-hidden="true"></div>
+      <div class="range-labels" id="ac7-range-labels" hidden aria-hidden="true"></div>
 
       <!-- 标志性 AC7 全高五线纵向基准轴（距左屏边框留白，参考 04 实战地图与附件 2/3） -->
       <div class="vertical-rail" aria-hidden="true">
@@ -294,60 +295,88 @@
         <p class="dock-toast" id="dock-toast" role="status" hidden></p>
       </aside>
 
-      <!-- 右上角选中单位情报观测窗（未选中单位时隐藏留空，选中后按附件 1 风格展示并由右向左绘制 45° 引线） -->
-      <aside class="right-intel" id="right-intel" hidden aria-labelledby="unit-title">
-        <div class="intel-head">
-          <div class="intel-head-main">
-            <h2 id="unit-title">选中单位</h2>
-            <span class="intel-obs">SAT VISUAL OBSERVATION</span>
-          </div>
-          <span class="intel-glyph" aria-hidden="true">XIII»</span>
-          <button class="intel-close" id="unit-close" type="button" title="取消选中" aria-label="取消选中">×</button>
-        </div>
-
-        <div class="intel-subbar">
-          <span class="intel-pill" id="unit-team-pill">CONTACT</span>
-          <span class="intel-id" id="unit-id">#—</span>
-          <span class="intel-cost" id="unit-cost"></span>
-          <span class="intel-coords" id="unit-coords">X:— Z:—</span>
-        </div>
-
-        <div class="intel-frame" id="intel-frame">
-          <canvas id="unit-recon-canvas" class="intel-recon-canvas" aria-hidden="true"></canvas>
-          <span class="intel-reticle-tag" id="unit-reticle-tag">LOCKED</span>
-        </div>
-
-        <div class="intel-bars" aria-hidden="true">
-          <span class="intel-bar-left"></span>
-          <span class="intel-bar-right"></span>
-        </div>
-
-        <div class="intel-supply" id="supply-wrap" hidden>
-          <strong id="supply-weight"></strong>
-        </div>
-
-        <div class="intel-body" id="unit-body" hidden>
-          <div class="unit-banner">
-            <strong id="unit-name"></strong>
-            <span id="unit-owner"></span>
-          </div>
-
-          <div class="intel-gauges">
-            <div class="intel-gauge">
-              <div class="intel-gauge-head"><span>血量</span><strong id="unit-hp">—</strong></div>
-              <div class="intel-gauge-track"><i id="unit-hp-bar"></i></div>
+      <!-- 右上角选中单位情报观测窗（默认紧凑显示改装配置，点击查询具体信息向左展开双页档案，绝不遮挡右下角小地图） -->
+      <aside class="right-intel" id="right-intel" data-dossier="closed" hidden aria-labelledby="unit-title">
+        <section class="intel-dossier" id="unit-dossier" hidden aria-label="单位具体数值">
+          <div class="dossier-head">
+            <div class="dossier-head-title">
+              <span class="dossier-title">战术数值档案</span>
+              <span class="ac7-code">DOSSIER</span>
             </div>
-            <div class="intel-gauge">
-              <div class="intel-gauge-head"><span>压制</span><strong id="unit-stress">—</strong></div>
-              <div class="intel-gauge-track intel-gauge-stress"><i id="unit-stress-bar"></i></div>
+            <div class="dossier-tabs" role="tablist" aria-label="信息分页">
+              <button class="dossier-tab active" id="dossier-tab-overview" type="button" role="tab" aria-selected="true" aria-controls="dossier-page-overview">火力总览</button>
+              <button class="dossier-tab" id="dossier-tab-detail" type="button" role="tab" aria-selected="false" aria-controls="dossier-page-detail">详细信息</button>
             </div>
           </div>
+          <div class="dossier-core-stats" id="dossier-core-stats"></div>
+          <div class="dossier-page" id="dossier-page-overview" role="tabpanel" aria-labelledby="dossier-tab-overview"></div>
+          <div class="dossier-page" id="dossier-page-detail" role="tabpanel" aria-labelledby="dossier-tab-detail" hidden></div>
+        </section>
 
-          <dl class="intel-dl">
-            <dt>兵种</dt><dd id="unit-kind"></dd>
-            <dt>状态</dt><dd id="unit-life"></dd>
-            <dt>部件</dt><dd id="unit-components"></dd>
-          </dl>
+        <div class="intel-primary">
+          <div class="intel-head">
+            <div class="intel-head-main">
+              <h2 id="unit-title">选中单位</h2>
+              <span class="intel-obs">SAT VISUAL OBSERVATION</span>
+            </div>
+            <span class="intel-glyph" aria-hidden="true">XIII»</span>
+            <button class="intel-close" id="unit-close" type="button" title="取消选中" aria-label="取消选中">×</button>
+          </div>
+
+          <div class="intel-subbar">
+            <span class="intel-pill" id="unit-team-pill">CONTACT</span>
+            <span class="intel-id" id="unit-id">#—</span>
+            <span class="intel-cost" id="unit-cost"></span>
+            <span class="intel-coords" id="unit-coords">X:— Z:—</span>
+          </div>
+
+          <div class="intel-frame" id="intel-frame">
+            <canvas id="unit-recon-canvas" class="intel-recon-canvas" aria-hidden="true"></canvas>
+            <span class="intel-reticle-tag" id="unit-reticle-tag">LOCKED</span>
+          </div>
+
+          <div class="intel-bars" aria-hidden="true">
+            <span class="intel-bar-left"></span>
+            <span class="intel-bar-right"></span>
+          </div>
+
+          <div class="intel-supply" id="supply-wrap" hidden>
+            <strong id="supply-weight"></strong>
+          </div>
+
+          <div class="intel-body" id="unit-body" hidden>
+            <div class="unit-banner">
+              <strong id="unit-name"></strong>
+              <span id="unit-owner"></span>
+            </div>
+
+            <div class="intel-gauges">
+              <div class="intel-gauge">
+                <div class="intel-gauge-head"><span>血量</span><strong id="unit-hp">—</strong></div>
+                <div class="intel-gauge-track"><i id="unit-hp-bar"></i></div>
+              </div>
+              <div class="intel-gauge">
+                <div class="intel-gauge-head"><span>压制</span><strong id="unit-stress">—</strong></div>
+                <div class="intel-gauge-track intel-gauge-stress"><i id="unit-stress-bar"></i></div>
+              </div>
+            </div>
+
+            <dl class="intel-dl">
+              <dt>兵种</dt><dd id="unit-kind"></dd>
+              <dt>状态</dt><dd id="unit-life"></dd>
+              <dt>部件</dt><dd id="unit-components"></dd>
+            </dl>
+
+            <div class="intel-mods" id="unit-mods" hidden>
+              <div class="intel-mods-head">
+                <span>改装配置</span>
+                <span class="ac7-code">LOADOUT</span>
+              </div>
+              <div class="intel-mods-list" id="unit-mods-list"></div>
+            </div>
+
+            <button class="intel-dossier-btn" id="unit-dossier-toggle" type="button" aria-expanded="false" aria-controls="unit-dossier" hidden>查询单位具体信息</button>
+          </div>
         </div>
       </aside>
 

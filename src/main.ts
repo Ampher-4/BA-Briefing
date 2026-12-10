@@ -5,6 +5,8 @@ import { getLocale, onLocaleChange, t, type Message } from "./i18n";
 import { bindAttribute, bindText, initLanguage } from "./i18n/dom";
 import "./style.css";
 
+import { mountAc7Dossier } from "./ac7-dossier";
+import { mountAc7RangeOverlay } from "./ac7-range-overlay";
 import { mountAc7Hud } from "./ac7-ui";
 import { importReplay } from "./import";
 import { mountLegendEditor } from "./legend-editor";
@@ -63,8 +65,17 @@ onLocaleChange(updateShowcaseLink);
 // ---------------------------------------------------------------- AC7 配色与 HUD 联动
 
 const useColors = mountLegendEditor(viewer, ac7Theme, sync, $("palette-slot"));
-const hud = mountAc7Hud(viewer);
-onLocaleChange(() => hud.syncLabels());
+const rangeOverlay = mountAc7RangeOverlay(viewer, $("ac7-range-labels"));
+const hud = mountAc7Hud(viewer, () => rangeOverlay.refresh());
+const dossier = mountAc7Dossier(viewer, () => {
+  hud.refresh();
+  viewer.stage.invalidate();
+});
+onLocaleChange(() => {
+  hud.syncLabels();
+  dossier.syncLabels();
+  rangeOverlay.refresh();
+});
 
 $("view-overview").onclick = () => viewer.frameObjectives();
 $("unit-close").onclick = () => viewer.select(null);
@@ -370,6 +381,7 @@ function sync() {
   $("unit-body").hidden = !card;
 
   if (!hasSelection) {
+    dossier.sync();
     hud.refresh();
     return;
   }
@@ -384,6 +396,7 @@ function sync() {
     $("unit-id").textContent = `#${viewer.selected}`;
     costEl.textContent = "";
     reticleTag.textContent = "SUPPLY LOCKED";
+    dossier.sync();
     hud.refresh();
     return;
   }
@@ -431,6 +444,7 @@ function sync() {
     });
     if (!parts.childElementCount) parts.textContent = t("全部正常");
   }
+  dossier.sync();
   hud.refresh();
 }
 

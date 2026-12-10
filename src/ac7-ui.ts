@@ -61,7 +61,7 @@ const LIGHTING_HEX: Record<string, number> = {
 
 const samplePos = { x: 0, y: 0, z: 0 };
 
-export function mountAc7Hud(viewer: ReplayViewer) {
+export function mountAc7Hud(viewer: ReplayViewer, onFrame?: () => void) {
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
   const dock = $("left-dock");
@@ -95,6 +95,7 @@ export function mountAc7Hud(viewer: ReplayViewer) {
   const leaderCanvas = $<HTMLCanvasElement>("ac7-leaders");
   const callout = $("ac7-callout");
   const rightIntel = $("right-intel");
+  const satWindow = $("sat-window");
   const intelFrame = $("intel-frame");
   const reconCanvas = $<HTMLCanvasElement>("unit-recon-canvas");
   const unitCoords = $("unit-coords");
@@ -622,17 +623,37 @@ export function mountAc7Hud(viewer: ReplayViewer) {
     callout.hidden = false;
   }
 
+  function updateRightIntelBounds() {
+    if (rightIntel.hidden) return;
+    const satStyle = window.getComputedStyle(satWindow);
+    if (satStyle.display !== "none" && satStyle.visibility !== "hidden") {
+      const mainRect = mainEl.getBoundingClientRect();
+      const satRect = satWindow.getBoundingClientRect();
+      if (satRect.height > 0) {
+        const intelTop = mainRect.top + 72;
+        const maxH = Math.max(220, Math.floor(satRect.top - intelTop - 16));
+        rightIntel.style.setProperty("--intel-max-h", `${maxH}px`);
+        return;
+      }
+    }
+    rightIntel.style.removeProperty("--intel-max-h");
+  }
+
   function refresh() {
+    updateRightIntelBounds();
     resizeCanvases();
     renderMinimap();
     renderReconCanvas();
     renderSelectedLeader();
+    onFrame?.();
   }
 
   const ro = new ResizeObserver(refresh);
   ro.observe(mainEl);
   ro.observe(satFrame);
+  ro.observe(satWindow);
   ro.observe(intelFrame);
+  ro.observe(rightIntel);
 
   viewer.onFrameRender = refresh;
   applyLighting();

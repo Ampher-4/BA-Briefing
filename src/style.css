@@ -1020,30 +1020,48 @@ body.hud-hidden .sat-window { display: none; }
 .controls p { font-size: 11px; line-height: 1.55; color: var(--soft); }
 .legal { font-size: 10px; line-height: 1.5; color: var(--muted); border-top: 1px solid var(--border); padding-top: 6px; }
 
-/* ---------------------------------------------------------------- 右侧选中单位情报观测窗 (对标附件 1) */
+/* ---------------------------------------------------------------- 右侧选中单位情报观测窗 (对标附件 1 + 向左展开双页档案) */
 
 .right-intel {
   position: absolute;
   top: 72px;
   right: var(--edge-inset-x);
-  width: clamp(256px, 19.2vw, 296px);
-  max-height: calc(100dvh - 384px);
-  overflow-y: auto;
+  width: clamp(264px, 19.6vw, 304px);
+  max-height: var(--intel-max-h, calc(100dvh - 396px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   z-index: 6;
   padding: 8px 10px 10px;
-  background: linear-gradient(270deg, rgba(3, 10, 22, 0.86) 0%, rgba(4, 13, 27, 0.72) 100%);
-  backdrop-filter: blur(9px);
+  background: linear-gradient(270deg, rgba(3, 10, 22, 0.88) 0%, rgba(4, 13, 27, 0.78) 100%);
+  backdrop-filter: blur(10px);
   border-top: 1px solid rgba(206, 240, 255, 0.76);
   border-bottom: 1px solid rgba(146, 208, 242, 0.28);
   border-left: 1px solid rgba(154, 218, 252, 0.34);
   box-shadow: 0 12px 34px rgba(0, 4, 14, 0.62);
   font-family: var(--font);
-  scrollbar-width: thin;
-  scrollbar-color: rgba(140, 226, 255, 0.32) transparent;
+  transition: width 0.18s ease-out;
+}
+.right-intel[data-dossier="open"] {
+  width: clamp(588px, 44.5vw, 720px);
+  display: grid;
+  grid-template-columns: minmax(0, 1.38fr) minmax(248px, 0.92fr);
+  gap: 12px;
+  align-items: stretch;
 }
 .right-intel[hidden],
 body.hud-hidden .right-intel {
   display: none;
+}
+
+.intel-primary {
+  min-width: 0;
+  min-height: 0;
+  max-height: 100%;
+  overflow-y: auto;
+  padding-right: 2px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(140, 226, 255, 0.32) transparent;
 }
 
 .intel-head {
@@ -1251,6 +1269,508 @@ body.hud-hidden .right-intel {
   background: rgba(145, 22, 64, 0.36);
 }
 
+/* 默认展示的改装配置列表 */
+.intel-mods {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(138, 204, 242, 0.22);
+  display: grid;
+  gap: 5px;
+}
+.intel-mods[hidden] { display: none; }
+.intel-mods-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font: 600 10px/1.2 var(--mono), var(--font);
+  letter-spacing: 0.08em;
+  color: var(--cyan);
+}
+.intel-mods-list {
+  display: grid;
+  gap: 4px;
+}
+.intel-mods-empty {
+  font: 500 10.5px/1.4 var(--mono), var(--font);
+  color: var(--muted);
+}
+.intel-mod-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 3px 6px;
+  background: rgba(8, 24, 44, 0.52);
+  border-left: 2px solid rgba(136, 204, 242, 0.36);
+  font-size: 10.5px;
+  line-height: 1.35;
+}
+.intel-mod-row.upgraded {
+  background: rgba(14, 42, 72, 0.62);
+  border-left-color: var(--cyan);
+}
+.intel-mod-slot {
+  color: var(--muted);
+  font-size: 10px;
+  white-space: nowrap;
+  flex: none;
+}
+.intel-mod-val {
+  color: #e8f8ff;
+  font-weight: 600;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  flex: 1;
+}
+.intel-mod-cost {
+  font: 600 9.5px/1 var(--mono);
+  color: var(--cyan);
+  white-space: nowrap;
+  flex: none;
+}
+
+.intel-dossier-btn {
+  margin-top: 8px;
+  width: 100%;
+  padding: 6px 10px;
+  border: 1px solid rgba(136, 214, 252, 0.5);
+  background: linear-gradient(90deg, rgba(20, 62, 98, 0.72), rgba(10, 32, 56, 0.72));
+  color: #dff6ff;
+  font: 600 11px/1.2 var(--mono), var(--font);
+  letter-spacing: 0.08em;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, color 0.15s, box-shadow 0.15s;
+}
+.intel-dossier-btn:hover:not(:disabled) {
+  border-color: var(--cyan);
+  background: linear-gradient(90deg, rgba(36, 108, 162, 0.76), rgba(18, 56, 92, 0.76));
+  color: #ffffff;
+  box-shadow: 0 0 12px rgba(82, 200, 255, 0.35);
+}
+.intel-dossier-btn:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+.intel-dossier-btn[hidden] { display: none; }
+
+/* 展开后的左栏：AC7 双页战术数值档案 */
+.intel-dossier {
+  min-width: 0;
+  min-height: 0;
+  max-height: 100%;
+  overflow-y: auto;
+  padding-right: 10px;
+  border-right: 1px solid rgba(146, 212, 248, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(140, 226, 255, 0.32) transparent;
+}
+.intel-dossier[hidden] { display: none; }
+
+.dossier-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid rgba(202, 238, 255, 0.65);
+  flex: none;
+}
+.dossier-head-title {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+.dossier-title {
+  font: 700 10.5px/1.1 var(--mono), var(--font);
+  letter-spacing: 0.1em;
+  color: #e8f8ff;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.dossier-tabs {
+  display: inline-flex;
+  border: 1px solid rgba(138, 206, 244, 0.36);
+  background: rgba(4, 14, 28, 0.72);
+  flex: none;
+}
+.dossier-tab {
+  padding: 3px 9px;
+  border: 0;
+  background: transparent;
+  color: var(--soft);
+  font: 600 10px/1.2 var(--mono), var(--font);
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  transition: background 0.14s, color 0.14s;
+}
+.dossier-tab:hover { color: #ffffff; }
+.dossier-tab.active {
+  background: rgba(92, 208, 255, 0.88);
+  color: #030d19;
+}
+
+.dossier-core-stats {
+  display: grid;
+  gap: 6px;
+  flex: none;
+}
+.dossier-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+.dossier-stat {
+  padding: 4px 6px;
+  background: rgba(6, 20, 38, 0.62);
+  border: 1px solid rgba(132, 198, 236, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.dossier-stat-label {
+  font-size: 9px;
+  color: var(--muted);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dossier-stat-val {
+  font: 600 11.5px/1.2 var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: #eaf9ff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dossier-stat-sub {
+  font: 500 9px/1.15 var(--mono), var(--font);
+  color: rgba(154, 214, 246, 0.8);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dossier-armor-box {
+  padding: 4px 7px;
+  background: rgba(5, 16, 32, 0.68);
+  border: 1px solid rgba(132, 198, 236, 0.2);
+  display: grid;
+  gap: 2px;
+  font: 500 10px/1.3 var(--mono), var(--font);
+  font-variant-numeric: tabular-nums;
+}
+.dossier-armor-row {
+  display: grid;
+  grid-template-columns: 52px repeat(4, minmax(0, 1fr));
+  text-align: right;
+  gap: 4px;
+}
+.dossier-armor-row > :first-child { text-align: left; }
+.dossier-armor-head { color: var(--muted); font-size: 9.5px; border-bottom: 1px solid rgba(132, 198, 236, 0.14); padding-bottom: 2px; }
+.dossier-armor-row.kin strong { color: #b8ecff; }
+.dossier-armor-row.heat strong { color: #ffbe72; }
+
+.dossier-abilities {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.dossier-ability-chip {
+  font: 600 9.5px/1.2 var(--mono), var(--font);
+  padding: 2px 6px;
+  color: #d8f4ff;
+  background: rgba(18, 56, 88, 0.56);
+  border: 1px solid rgba(124, 206, 248, 0.36);
+}
+
+.dossier-page[hidden] { display: none; }
+.dossier-empty {
+  font-size: 11px;
+  color: var(--muted);
+  padding: 10px 4px;
+}
+
+/* 第一页：简化火力总览 */
+.dossier-ov-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40px 42px 68px;
+  gap: 6px;
+  padding: 2px 6px 4px;
+  border-bottom: 1px solid rgba(146, 208, 242, 0.24);
+  font: 600 9.5px/1 var(--mono), var(--font);
+  color: var(--muted);
+  letter-spacing: 0.04em;
+}
+.dossier-ov-head .num { text-align: right; }
+.dossier-ov-head .tgt { text-align: center; }
+
+.dossier-ov-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40px 42px 68px;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  margin-top: 4px;
+  border: 1px solid rgba(132, 196, 236, 0.18);
+  border-left: 2px solid rgba(138, 214, 252, 0.5);
+  background: rgba(6, 20, 38, 0.56);
+  color: var(--fg);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.14s, background 0.14s;
+}
+.dossier-ov-row:hover {
+  border-color: var(--cyan);
+  background: rgba(16, 48, 80, 0.64);
+}
+.dossier-ov-info { display: grid; gap: 4px; min-width: 0; }
+.dossier-ov-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 11.5px;
+  color: #f0f9ff;
+}
+.dossier-qty-badge {
+  font: 700 9.5px/1 var(--mono);
+  padding: 1px 4px;
+  background: rgba(120, 224, 255, 0.2);
+  border: 1px solid rgba(120, 224, 255, 0.45);
+  color: #b4f0ff;
+}
+.dossier-flag {
+  font: 600 8.5px/1 var(--mono), var(--font);
+  padding: 1px 4px;
+  background: rgba(34, 86, 126, 0.45);
+  color: #bceeff;
+}
+.dossier-flag.radar {
+  background: rgba(24, 108, 166, 0.58);
+  color: #7ee4ff;
+}
+.dossier-ov-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+.dossier-range-pill {
+  font: 600 9.5px/1.15 var(--mono), var(--font);
+  padding: 1px 5px;
+  background: rgba(214, 242, 255, 0.14);
+  border: 1px solid rgba(204, 238, 255, 0.35);
+  color: #eaf8ff;
+}
+.dossier-range-pill.air {
+  background: rgba(54, 176, 232, 0.2);
+  border-color: rgba(98, 220, 255, 0.5);
+  color: #8ee8ff;
+}
+.dossier-range-pill.high-air {
+  background: rgba(32, 124, 224, 0.26);
+  border-color: rgba(74, 178, 255, 0.6);
+  color: #a6d8ff;
+}
+.dossier-ammo-pill {
+  font: 600 9.5px/1.15 var(--mono);
+  padding: 1px 4px;
+  background: rgba(58, 172, 120, 0.22);
+  border: 1px solid rgba(102, 224, 164, 0.45);
+  color: #9bf2c6;
+}
+.dossier-ammo-more {
+  font-size: 9px;
+  color: var(--muted);
+}
+.dossier-ov-num {
+  text-align: right;
+  font: 600 11.5px/1 var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: #e6f6ff;
+}
+.dossier-ov-num.heat { color: #ffae5c; }
+.dossier-ov-num.kin { color: #b6ecff; }
+
+.dossier-targets {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+.dossier-tgt {
+  display: inline-grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  color: rgba(132, 176, 204, 0.22);
+}
+.dossier-tgt.on {
+  color: #bceeff;
+}
+
+/* 第二页：逐个武器详细参数 */
+.dossier-detail-layout {
+  display: grid;
+  grid-template-columns: 108px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+}
+.dossier-weapon-rail {
+  display: grid;
+  gap: 4px;
+}
+.dossier-weapon-tab {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid rgba(132, 196, 236, 0.2);
+  border-left: 2px solid transparent;
+  background: rgba(5, 16, 32, 0.62);
+  color: var(--soft);
+  font-size: 10.5px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.14s, background 0.14s, color 0.14s;
+}
+.dossier-weapon-tab:hover { color: #ffffff; border-color: rgba(138, 214, 252, 0.45); }
+.dossier-weapon-tab.active {
+  background: rgba(24, 72, 114, 0.72);
+  border-color: rgba(120, 212, 255, 0.56);
+  border-left-color: var(--cyan);
+  color: #ffffff;
+}
+.dossier-wt-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.dossier-wt-count {
+  font: 600 9.5px/1 var(--mono);
+  color: var(--cyan);
+  flex: none;
+}
+
+.dossier-weapon-body {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+.dossier-wb-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: #f0f9ff;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(138, 206, 244, 0.25);
+}
+.dossier-kv {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 3px 10px;
+  margin: 0;
+  font-size: 10.5px;
+}
+.dossier-kv dt { color: var(--muted); white-space: nowrap; }
+.dossier-kv dd {
+  margin: 0;
+  text-align: right;
+  font-family: var(--mono), var(--font);
+  font-variant-numeric: tabular-nums;
+  color: #e8f7ff;
+  overflow-wrap: anywhere;
+}
+.dossier-kv dd.heat { color: #ffae5c; }
+.dossier-kv dd.kin { color: #b6ecff; }
+.dossier-kv dd.warn { color: #ff8aa8; font-weight: 700; }
+
+.dossier-ammo-card {
+  padding: 6px 8px;
+  background: rgba(4, 14, 28, 0.68);
+  border: 1px solid rgba(136, 204, 242, 0.24);
+  display: grid;
+  gap: 5px;
+}
+.dossier-ammo-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 4px;
+  border-bottom: 1px dashed rgba(136, 204, 242, 0.2);
+  font-size: 11px;
+  color: #e4f6ff;
+}
+.dossier-ammo-head strong { margin-right: auto; min-width: 0; overflow-wrap: anywhere; }
+
+/* Alt+悬停三维射程环的屏幕投影 AC7 标牌层 */
+.range-labels {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  overflow: hidden;
+}
+.range-labels[hidden],
+body.hud-hidden .range-labels {
+  display: none;
+}
+.range-tag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 2px 7px 3px;
+  background: rgba(3, 11, 24, 0.84);
+  backdrop-filter: blur(5px);
+  border: 1px solid rgba(196, 236, 255, 0.56);
+  border-left: 2.5px solid #e6f7ff;
+  box-shadow: 0 4px 14px rgba(0, 4, 14, 0.65);
+  white-space: nowrap;
+}
+.range-tag[hidden] {
+  display: none;
+}
+.range-tag strong {
+  font: 700 11px/1.15 var(--mono);
+  letter-spacing: 0.06em;
+  color: #f2fbff;
+  text-shadow: 0 0 8px rgba(102, 214, 255, 0.55);
+}
+.range-tag span {
+  font: 500 9.5px/1.2 var(--mono), var(--font);
+  color: rgba(210, 240, 255, 0.92);
+}
+.range-tag[data-kind="lowAir"] {
+  border-color: rgba(98, 220, 255, 0.62);
+  border-left-color: #62dcff;
+}
+.range-tag[data-kind="highAir"] {
+  border-color: rgba(66, 178, 255, 0.72);
+  border-left-color: #2da8ff;
+}
+.range-tag[data-kind="min"] {
+  border-color: rgba(255, 126, 157, 0.65);
+  border-left-color: #ff7e9d;
+}
+.range-tag[data-kind="min"] strong {
+  color: #ffb8ca;
+}
+
 /* 音效预览 & WebMCP 制作面板（在左侧栏内按需展开） */
 .audio-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .audio-actions button { padding: 4px 8px; background: var(--surface-2); border: 1px solid var(--border); color: var(--cyan); font-size: 11px; }
@@ -1392,6 +1912,10 @@ body.hud-hidden .right-intel {
     --dock-width: 256px;
   }
   .bar-telemetry { display: none; }
+  .right-intel[data-dossier="open"] {
+    width: min(560px, calc(100vw - 32px));
+    grid-template-columns: minmax(0, 1.25fr) minmax(216px, 0.9fr);
+  }
 }
 
 @media (max-width: 720px) {
@@ -1404,11 +1928,32 @@ body.hud-hidden .right-intel {
   .bar { padding: 0 8px; gap: 5px; }
   .left-dock { top: 60px; max-height: calc(100dvh - 152px); left: calc(var(--rail-x) + 14px); }
   .sat-window { display: none; }
-  .right-intel {
+  .right-intel,
+  .right-intel[data-dossier="open"] {
     top: 60px;
     right: 10px;
-    width: min(268px, calc(100vw - 20px));
+    width: min(360px, calc(100vw - 20px));
     max-height: calc(100dvh - 156px);
+    display: flex;
+    flex-direction: column-reverse;
+    overflow-y: auto;
     z-index: 8;
+  }
+  .intel-dossier {
+    border-right: 0;
+    border-top: 1px solid rgba(146, 212, 248, 0.28);
+    padding-right: 0;
+    padding-top: 8px;
+    overflow-y: visible;
+  }
+  .intel-primary {
+    overflow-y: visible;
+  }
+  .dossier-detail-layout {
+    grid-template-columns: 1fr;
+  }
+  .dossier-weapon-rail {
+    display: flex;
+    flex-wrap: wrap;
   }
 }

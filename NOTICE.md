@@ -20,6 +20,7 @@ BA-Briefing 的代码采用 MIT 许可（见 [LICENSE](LICENSE)）。下面列�
 | `src/replay-soundbank/` | 战斗、点选、占领、履带与旋翼等 17 种回放音效及分类表 | 由游戏的 UI、武器和单位音效库采样加工或测音重合成，分类来自游戏弹药、武器和底盘预设 |
 | `src/replay/unit-label-assets/` | 单位标签底板、边框、血条、压制辉光、四项部件图标与单位剪影图集 | 《Broken Arrow》1.3.0 的 `prefabsgui` 资源包，按 `HUD/Labels/Label.prefab` 布局；剪影来自 BA-DeckEditor，按 BA-Units 的型号与改型选项匹配剪影 |
 | `src/import/status-limits.json` | 血量上限、装甲选项对应血量、压制上限 | BA-Units 的 Units、UnitArmors、Armors、Options 数据表；压制等级阈值来自游戏的 Buff Config |
+| `public/arsenal/` | 单位改装槽位、护甲、机动、传感器、战术能力与武器弹药数值分片表 | 游戏数据表与本机 `localization_assets_all` 中英词库离线整理 |
 
 由地表分类导出的 SVG 沿用相同的游戏素材权利归属。
 

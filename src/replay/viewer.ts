@@ -1311,6 +1311,7 @@ export class ReplayViewer {
   // ---------------------------------------------------------------- 选中单位
 
   get selected() { return this.units.selected; }
+  get hovered() { return this.units.hovered; }
 
   private supplyText(id: number | null) {
     if (id === null || !this.layers.supplies) return null;
