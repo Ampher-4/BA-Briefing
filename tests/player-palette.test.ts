@@ -11,6 +11,19 @@ describe.each(replayThemes)("玩家配色 · $label", theme => {
   const palette = teamPalette(theme);
   const alpha = roster("alpha", 5), bravo = roster("bravo", 5);
 
+  it("互换双方颜色时保留阵营及玩家归属", () => {
+    const players = [...bravo, ...alpha].reverse();
+    const normal = palette.stylesFor(players);
+    const swapped = teamPalette(theme, true);
+    expect(swapped.teams).toEqual({ alpha: palette.teams.bravo, bravo: palette.teams.alpha });
+    const styles = swapped.stylesFor(players);
+    alpha.forEach(({ id }, i) => {
+      const other = bravo[i].id;
+      expect(styles.get(id)).toEqual({ ...normal.get(id), color: normal.get(other)?.color });
+      expect(styles.get(other)).toEqual({ ...normal.get(other), color: normal.get(id)?.color });
+    });
+  });
+
   it("给十名玩家分配独立颜色，名册顺序和同名玩家不影响分配", () => {
     const players = [...alpha, ...bravo];
     const styles = palette.stylesFor(players);

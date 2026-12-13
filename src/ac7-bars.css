@@ -8,7 +8,7 @@
   --cap: clamp(78px, min(6.3vw, 12svh), 156px);
   --foot: clamp(86px, min(6vw, 12svh), 156px);
   --wing: 21.4%;
-  --roster-end: max(486px, 24%);
+  --roster-end: max(550px, 24%);
   --roster-row: clamp(25px, 1.3vw, 34px);
   --roster-bottom: clamp(6px, .65vw, 16px);
   --transport-left: calc(var(--roster-end) + 1%);
@@ -497,17 +497,26 @@ body.models-open .hud.lower {
   bottom: var(--roster-bottom);
   display: grid;
   gap: 4px;
-  font: 600 clamp(10px, .44vw, 12px)/1.12 var(--font);
+  font: 600 11px/1.12 var(--font);
   text-transform: none;
-  letter-spacing: .01em;
+  letter-spacing: 0;
   pointer-events: auto;
 }
 .lineup-team {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: 38px repeat(5, minmax(0, 1fr));
   grid-auto-columns: minmax(0, 1fr);
   grid-auto-flow: column;
-  gap: clamp(4px, .24vw, 7px);
+  gap: 3px;
+  background: linear-gradient(90deg, #021324a6, #05182b3d);
+}
+.lineup-team::before {
+  content: attr(aria-label);
+  align-self: center;
+  font: 600 10px/1 var(--mono);
+  text-transform: uppercase;
+  color: #a9d7ef;
+  text-shadow: 0 0 5px #4492c7;
 }
 .lineup-team:empty { display: none; }
 .lineup-row {
@@ -518,14 +527,16 @@ body.models-open .hud.lower {
   gap: 1px .36em;
   height: var(--roster-row);
   padding: 0 .35em;
-  background:
-    linear-gradient(115deg, transparent 72%, #061c355c 72% 76%, transparent 76% 88%, #08192d88 88% 91%, transparent 91%),
-    linear-gradient(90deg, #164668ee, #21587dcc 70%, #397dafb8);
-  box-shadow: inset 0 1px #87d6ff36;
-  color: #e5f7ff;
+  background: linear-gradient(90deg, #15507a75, #13375930);
+  box-shadow: inset 0 -1px #79ceff52;
+  color: #c4e1f1;
   text-shadow: 0 1px 2px #00142b;
 }
-.lineup-row:hover { background-color: #338bbe; }
+.lineup-row:hover {
+  color: #fff;
+  background-color: #2578aa73;
+  box-shadow: inset 0 -1px #8edfff;
+}
 .lp-dot {
   grid-row: 1;
   width: .65em;
@@ -540,8 +551,9 @@ body.models-open .hud.lower {
   text-overflow: ellipsis;
 }
 .lp-stats {
-  font: 500 clamp(8px, .37vw, 10px)/1 var(--mono);
-  color: #c3e6fb;
+  grid-column: 1 / -1;
+  font: 500 9px/1 var(--mono);
+  color: #8fbad5;
   letter-spacing: 0;
 }
 .lp-stats:empty { display: none; }

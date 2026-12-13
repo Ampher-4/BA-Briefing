@@ -85,7 +85,7 @@ const DEFAULT_LAMP_TUNING: LampTuning = {
 
 const samplePos = { x: 0, y: 0, z: 0 };
 
-export function mountAc7Hud(viewer: ReplayViewer, onFrame?: () => void) {
+export function mountAc7Hud(viewer: ReplayViewer, isRed: (role?: string) => boolean, onFrame?: () => void) {
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
   const dock = $("left-dock");
@@ -377,7 +377,7 @@ export function mountAc7Hud(viewer: ReplayViewer, onFrame?: () => void) {
 
   function renderTeamList(container: HTMLElement, label: string, list: ScenePlayer[]) {
     container.replaceChildren(
-      ...list.map(player => {
+      ...list.sort((a, b) => a.id - b.id).map(player => {
         const row = document.createElement("div");
         row.className = "lineup-row";
         const color = viewer.styleOf(player.id)?.color;
@@ -656,9 +656,9 @@ export function mountAc7Hud(viewer: ReplayViewer, onFrame?: () => void) {
     const id = viewer.selected;
     const card = viewer.unitCard(id);
     const sceneUnit = id === null ? undefined : viewer.scene?.byId.get(id);
-    const isEnemy = card?.owner?.role === "enemy";
-    const accent = isEnemy ? "#ff7ab6" : "#96e6ff";
-    const accentDim = isEnemy ? "rgba(255, 118, 178, 0.42)" : "rgba(150, 230, 255, 0.42)";
+    const red = isRed(card?.owner?.role);
+    const accent = red ? "#ff7ab6" : "#96e6ff";
+    const accentDim = red ? "rgba(255, 118, 178, 0.42)" : "rgba(150, 230, 255, 0.42)";
 
     reconCtx.strokeStyle = "rgba(196, 236, 255, 0.22)";
     reconCtx.beginPath();
@@ -704,12 +704,12 @@ export function mountAc7Hud(viewer: ReplayViewer, onFrame?: () => void) {
           iconRect.height,
         );
         tctx.globalCompositeOperation = "source-atop";
-        tctx.fillStyle = isEnemy ? "rgba(255, 198, 224, 0.94)" : "rgba(214, 244, 255, 0.94)";
+        tctx.fillStyle = red ? "rgba(255, 198, 224, 0.94)" : "rgba(214, 244, 255, 0.94)";
         tctx.fillRect(0, 0, iconRect.width, iconRect.height);
         tctx.globalCompositeOperation = "source-over";
 
         reconCtx.save();
-        reconCtx.shadowColor = isEnemy ? "rgba(255, 76, 148, 0.72)" : "rgba(96, 212, 255, 0.72)";
+        reconCtx.shadowColor = red ? "rgba(255, 76, 148, 0.72)" : "rgba(96, 212, 255, 0.72)";
         reconCtx.shadowBlur = 14;
         reconCtx.drawImage(reconTintCanvas, dx, dy, targetW, targetH);
         reconCtx.restore();
@@ -791,7 +791,7 @@ export function mountAc7Hud(viewer: ReplayViewer, onFrame?: () => void) {
     const inView = endX > 16 && endX < mw - 16 && endY > 56 && endY < mh - 64;
     if (!inView) return;
 
-    const isEnemy = card?.owner?.role === "enemy";
+    const red = isRed(card?.owner?.role);
     const color = card ? (card.owner?.color ?? "#8ce2ff") : "#dff4ff";
 
     // 从右侧观测窗左边缘（取景框中线高度）向左绘制经典 AC7 45° 折线引线
@@ -805,7 +805,7 @@ export function mountAc7Hud(viewer: ReplayViewer, onFrame?: () => void) {
         leaderCtx.beginPath();
         leaderCtx.moveTo(pts[0].x, pts[0].y);
         for (let i = 1; i < pts.length; i++) leaderCtx.lineTo(pts[i].x, pts[i].y);
-        leaderCtx.strokeStyle = isEnemy ? "rgba(255, 118, 178, 0.76)" : "rgba(154, 232, 255, 0.76)";
+        leaderCtx.strokeStyle = red ? "rgba(255, 118, 178, 0.76)" : "rgba(154, 232, 255, 0.76)";
         leaderCtx.lineWidth = 1;
         leaderCtx.stroke();
 
@@ -819,7 +819,7 @@ export function mountAc7Hud(viewer: ReplayViewer, onFrame?: () => void) {
     }
 
     // 3D 屏幕投影呼出小牌（位于目标点左上方，避免压住右侧接入的引线）
-    callout.className = `projection ${card ? (isEnemy ? "pink" : "blue") : "white"}`;
+    callout.className = `projection ${card ? (red ? "pink" : "blue") : "white"}`;
     callout.textContent = card ? `${card.name}  #${card.id}` : supply!;
     callout.style.transform = `translate(${Math.round(endX)}px, ${Math.round(endY)}px)`;
     callout.hidden = false;

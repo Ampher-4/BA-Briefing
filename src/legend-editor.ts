@@ -49,19 +49,22 @@ export function mountLegendEditor(viewer: ReplayViewer, initial: ReplayTheme, on
   panel.append(header, groups, reset);
   viewer.root.append(panel);
 
+  const swap = document.querySelector<HTMLButtonElement>("#swap-team-colors")!;
+  bindText(swap, () => t("互换双方颜色"));
+  let swapped = false;
   let base = initial;
   let key = "";
   let edits = new Map<string, string>();
   function save() {
     try {
-      if (edits.size) localStorage.setItem(key, JSON.stringify(Object.fromEntries(edits)));
+      if (swapped || edits.size) localStorage.setItem(key, JSON.stringify({ ...Object.fromEntries(edits), swapped }));
       else localStorage.removeItem(key);
     } catch { /* 本次会话内继续使用。 */ }
   }
 
   function apply() {
     const theme = { ...base, projectile: { ...base.projectile }, objective: { ...base.objective } };
-    const defaults = teamPalette(base);
+    const defaults = teamPalette(base, swapped);
     const teams = { ...defaults.teams };
     for (const kind of projectileModelKinds) theme.projectile[kind] = edits.get("shot." + kind) ?? base.projectile[kind];
     for (const owner of owners) {
@@ -74,7 +77,8 @@ export function mountLegendEditor(viewer: ReplayViewer, initial: ReplayTheme, on
       for (const [id, style] of styles) style.color = edits.get("player." + id) ?? style.color;
       return styles;
     } });
-    reset.disabled = !edits.size;
+    swap.disabled = !viewer.scene;
+    reset.disabled = !swapped && !edits.size;
     onChange();
   }
 
@@ -107,7 +111,7 @@ export function mountLegendEditor(viewer: ReplayViewer, initial: ReplayTheme, on
   function render() {
     groups.replaceChildren();
     const players = viewer.scene?.players ?? [];
-    const defaults = teamPalette(base);
+    const defaults = teamPalette(base, swapped);
     const styles = defaults.stylesFor(players);
     for (const team of ["alpha", "bravo"] as const) {
       group(ownerNames[team], [...styles].filter(([, s]) => s.label === ownerNames[team])
@@ -115,7 +119,7 @@ export function mountLegendEditor(viewer: ReplayViewer, initial: ReplayTheme, on
     }
     group(t("射弹"), projectileModelKinds.map(k => ({ id: "shot." + k, label: label(unitModel(k).spec.label), color: base.projectile[k] })));
     group(t("目标区"), owners.map(k => ({ id: "zone." + k, label: label(ownerNames[k]), color: k === "neutral" ? base.objective.neutral : defaults.teams[k] })));
-    reset.disabled = !edits.size;
+    reset.disabled = !swapped && !edits.size;
   }
 
   function position() {
@@ -139,18 +143,42 @@ export function mountLegendEditor(viewer: ReplayViewer, initial: ReplayTheme, on
   window.addEventListener("resize", position);
   window.addEventListener("scroll", position, true);
   onLocaleChange(() => { if (panel.matches(":popover-open")) { render(); position(); } });
-  reset.onclick = () => { edits.clear(); save(); apply(); render(); };
-  return function useColors(theme: ReplayTheme) {
+  swap.onclick = () => {
+    if (!viewer.scene) return;
+    // 与 teamPalette 一致，按队内 ID 顺序交换手调色。人数不等时保留空位的颜色，便于再次互换还原。
+    const styles = teamPalette(base).stylesFor(viewer.scene.players);
+    const slots = (role: string) => [...styles].filter(([, style]) => style.role === role).map(([id]) => "player." + id);
+    const alpha = slots("ally"), bravo = slots("enemy");
+    function exchange(a: string, b: string) {
+      const left = edits.get(a), right = edits.get(b);
+      if (left) edits.set(b, left); else edits.delete(b);
+      if (right) edits.set(a, right); else edits.delete(a);
+    }
+    for (let i = 0; i < Math.max(alpha.length, bravo.length); i++) {
+      exchange(alpha[i] ?? "alpha." + i, bravo[i] ?? "bravo." + i);
+    }
+    exchange("zone.alpha", "zone.bravo");
+    swapped = !swapped;
+    save();
+    apply();
+    if (panel.matches(":popover-open")) render();
+  };
+  reset.onclick = () => { swapped = false; edits.clear(); save(); apply(); render(); };
+  function useColors(theme: ReplayTheme) {
     base = theme;
     key = `ba-briefing.colors.${theme.id}.${viewer.scene?.match ?? 0}`;
     edits = new Map();
+    swapped = false;
     try {
       const stored = JSON.parse(localStorage.getItem(key) ?? "{}");
+      swapped = stored.swapped === true;
       for (const [id, color] of Object.entries(stored)) {
         if (typeof color === "string" && /^#[a-f0-9]{6}$/i.test(color)) edits.set(id, color);
       }
     } catch { /* 使用当前主题的默认色。 */ }
     apply();
     if (panel.matches(":popover-open")) { render(); position(); }
-  };
+  }
+  const isRed = (role?: string) => !!role && (role === "enemy") !== swapped;
+  return { useColors, isRed };
 }

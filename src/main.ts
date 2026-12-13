@@ -65,9 +65,9 @@ onLocaleChange(updateShowcaseLink);
 
 // ---------------------------------------------------------------- AC7 配色与 HUD 联动
 
-const useColors = mountLegendEditor(viewer, ac7Theme, sync, $("palette-slot"));
-const rangeOverlay = mountAc7RangeOverlay(viewer, $("ac7-range-labels"));
-const hud = mountAc7Hud(viewer, () => rangeOverlay.refresh());
+const { useColors, isRed } = mountLegendEditor(viewer, ac7Theme, sync, $("palette-slot"));
+const rangeOverlay = mountAc7RangeOverlay(viewer, $("ac7-range-labels"), isRed);
+const hud = mountAc7Hud(viewer, isRed, () => rangeOverlay.refresh());
 const dossier = mountAc7Dossier(viewer, () => {
   hud.refresh();
   viewer.stage.invalidate();
@@ -393,7 +393,7 @@ function sync() {
 
   if (!card) {
     teamPill.textContent = "SUPPLY";
-    delete teamPill.dataset.role;
+    delete teamPill.dataset.tone;
     $("unit-id").textContent = `#${viewer.selected}`;
     costEl.textContent = "";
     reticleTag.textContent = "SUPPLY LOCKED";
@@ -404,8 +404,7 @@ function sync() {
 
   const sceneUnit = viewer.scene?.byId.get(card.id);
   teamPill.textContent = (card.owner?.label || "CONTACT").toUpperCase();
-  if (card.owner?.role) teamPill.dataset.role = card.owner.role;
-  else delete teamPill.dataset.role;
+  teamPill.dataset.tone = isRed(card.owner?.role) ? "red" : "blue";
 
   $("unit-id").textContent = `#${card.id}`;
   costEl.textContent = sceneUnit?.cost != null ? `${sceneUnit.cost} PTS` : "";

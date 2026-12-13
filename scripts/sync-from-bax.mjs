@@ -14,7 +14,7 @@ const webOnly = new Set(['unit-class.ts', 'stage-controls.ts']);
 const mergedFiles = [
   'stage.ts', 'viewer.ts', 'viewer.css', 'trail-map.ts', 'trail-map.html', 'trail-map.css',
   'building-ground.ts', 'death-timeline.ts', 'kill-feed.ts', 'maps.ts', 'playback.ts', 'roads.ts',
-  'scene.ts', 'terrain.ts', 'unit-labels.ts', 'video-encoder.ts', 'video-export.ts', 'video-preview.ts',
+  'objectives.ts', 'player-palette.ts', 'scene.ts', 'terrain.ts', 'unit-labels.ts', 'video-encoder.ts', 'video-export.ts', 'video-preview.ts',
 ];
 const baseFile = path.join(import.meta.dirname, 'replay-sync-base.txt');
 const base = (await readFile(baseFile, 'utf8')).trim();

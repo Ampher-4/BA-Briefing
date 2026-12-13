@@ -1166,7 +1166,7 @@ body.hud-hidden .right-intel {
   padding: 1px 4px;
   text-transform: uppercase;
 }
-.intel-pill[data-role="enemy"] {
+.intel-pill[data-tone="red"] {
   background: rgba(255, 114, 174, 0.92);
 }
 .intel-id { color: #e2f5ff; font-weight: 600; }
@@ -1763,15 +1763,12 @@ body.hud-hidden .range-labels {
   border-color: rgba(255, 70, 132, 0.76);
   border-left-color: #ff3878;
 }
-.range-tag[data-kind="min"],
-.range-tag[data-faction="enemy"][data-kind="min"] {
-  border-color: rgba(255, 148, 102, 0.7);
-  border-left-color: #ff8e5c;
+.range-tag[data-kind="min"] {
+  border-color: rgba(255, 126, 157, 0.65);
+  border-left-color: #ff7e9d;
 }
-.range-tag[data-kind="min"] strong,
-.range-tag[data-faction="enemy"][data-kind="min"] strong {
-  color: #ffc5a8;
-  text-shadow: 0 0 8px rgba(255, 136, 86, 0.55);
+.range-tag[data-kind="min"] strong {
+  color: #ffb8ca;
 }
 
 /* 音效预览 & WebMCP 制作面板（在左侧栏内按需展开） */

@@ -57,8 +57,12 @@ const rimMaterial = (color: Color) => new ShaderMaterial({
   blending: AdditiveBlending,
 });
 
-const hatchMaterial = (color: Color) => new ShaderMaterial({
-  uniforms: { uColor: { value: color }, uStrength: { value: 0.2 } },
+const hatchMaterial = (color: Color, outline: [number, number][]) => new ShaderMaterial({
+  defines: { EDGE_COUNT: outline.length },
+  uniforms: {
+    uColor: { value: color }, uStrength: { value: 0.2 },
+    uOutline: { value: outline.map(([x, z]) => new Vector2(x, z)) },
+  },
   vertexShader: /* glsl */ `
     varying vec2 vSurface;
     void main() {
@@ -68,12 +72,25 @@ const hatchMaterial = (color: Color) => new ShaderMaterial({
   fragmentShader: /* glsl */ `
     uniform vec3 uColor;
     uniform float uStrength;
+    uniform vec2 uOutline[EDGE_COUNT];
     varying vec2 vSurface;
     void main() {
+      // 沿实际多边形向内淡出，凹角与细长区域也能保留外缘纹理。
+      float dist2 = 1e8;
+      vec2 a = uOutline[EDGE_COUNT - 1];
+      for (int i = 0; i < EDGE_COUNT; i++) {
+        vec2 b = uOutline[i];
+        vec2 ab = b - a, ap = vSurface - a;
+        vec2 delta = ap - ab * clamp(dot(ap, ab) / max(dot(ab, ab), 0.001), 0.0, 1.0);
+        dist2 = min(dist2, dot(delta, delta));
+        a = b;
+      }
+      float fade = 1.0 - smoothstep(4.0, 62.0, sqrt(dist2));
       float pattern = (vSurface.x + vSurface.y * 0.8) * 0.028;
       float edge = abs(fract(pattern) - 0.5);
-      float stripe = 1.0 - smoothstep(0.11, 0.11 + max(fwidth(pattern), 0.02), edge);
-      float alpha = (0.06 + stripe * 0.28) * uStrength;
+      float aa = clamp(fwidth(pattern) * 0.5, 0.015, 0.14);
+      float stripe = 1.0 - smoothstep(0.14 - aa, 0.14 + aa, edge);
+      float alpha = (0.024 + stripe * 0.24) * fade * uStrength;
       gl_FragColor = vec4(uColor * (1.15 + stripe * 0.35), alpha);
       #include <colorspace_fragment>
     }`,
@@ -118,7 +135,7 @@ function rim(points: Vector3[], color: Color, halfWidth: number, curtain: number
 }
 
 function buildHatchAndBeacon(outline: [number, number][], points: Vector3[], cx: number, cz: number, groundY: number, color: Color) {
-  const hatchMat = hatchMaterial(color);
+  const hatchMat = hatchMaterial(color, outline);
   const items: (Mesh | Line)[] = [];
 
   if (outline.length >= 3) {

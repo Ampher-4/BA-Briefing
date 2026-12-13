@@ -3,11 +3,10 @@ import { Color } from "three";
 import type { PlayerStyle, ReplayTheme, ViewerPalette } from "./index";
 
 /** 目标区固定使用阵营色。单位按本场完整名册、队内玩家 ID 顺序取色。 */
-export function teamPalette(theme: ReplayTheme): ViewerPalette {
-  const colors = {
-    alpha: [theme.players.self, ...theme.players.allies],
-    bravo: theme.players.enemies,
-  };
+export function teamPalette(theme: ReplayTheme, swapped = false): ViewerPalette {
+  const allies = [theme.players.self, ...theme.players.allies];
+  const enemies = theme.players.enemies;
+  const colors = swapped ? { alpha: enemies, bravo: allies } : { alpha: allies, bravo: enemies };
   return {
     teams: { alpha: colors.alpha[0], bravo: colors.bravo[0] },
     stylesFor(players) {
