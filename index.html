@@ -39,12 +39,12 @@
             <strong id="upper-slot-mode">—</strong>
           </div>
           <div class="upper-slot">
-            <span class="slot-k">ELO</span>
-            <strong id="upper-slot-elo">—</strong>
-          </div>
-          <div class="upper-slot">
-            <span class="slot-k">VER</span>
+            <span class="slot-k">GAME</span>
             <strong id="upper-slot-ver">—</strong>
+          </div>
+          <div class="upper-slot" id="upper-start" hidden>
+            <span class="slot-k">LOCAL</span>
+            <time id="upper-slot-start"></time>
           </div>
         </div>
       </div>
@@ -76,7 +76,7 @@
       <!-- 全屏无边框三维全息回放舞台（透出上下悬浮栏背后） -->
       <section id="viewer" aria-label="回放"></section>
 
-      <!-- 底部《皇牌空战：无限》简报控制栏（照搬 themes/ac7briefing 下栏，左下显示本局玩家名单/ELO/等级） -->
+      <!-- 左侧双轨下方为双方玩家条，中央为阶段与回放控制。 -->
       <footer class="hud lower" id="lower-hud" aria-label="简报控制">
         <div class="ticks" aria-hidden="true"></div>
         <div class="lower-readings">
@@ -84,31 +84,10 @@
           <div class="shots" id="lower-phases" aria-label="阶段跳转"></div>
         </div>
 
-        <section class="lineup" id="match-lineup" data-expanded="true" aria-label="双方玩家名单">
-          <div class="lineup-bar">
-            <span class="lineup-title">ROSTER</span>
-            <span class="lineup-sub" id="lineup-sub">ELO · LV</span>
-            <button class="lineup-toggle" id="lineup-toggle" type="button" aria-expanded="true" title="展开或折叠完整名单">▾</button>
-          </div>
-          <div class="lineup-teams" id="lineup-teams">
-            <div class="lineup-team alpha" id="lineup-alpha">
-              <div class="lineup-team-head"><b>ALPHA / 00</b><em class="team-avg"></em></div>
-              <div class="lineup-list"></div>
-            </div>
-            <div class="lineup-team bravo" id="lineup-bravo">
-              <div class="lineup-team-head"><b>BRAVO / 00</b><em class="team-avg"></em></div>
-              <div class="lineup-list"></div>
-            </div>
-          </div>
+        <section class="lineup" id="match-lineup" aria-label="双方玩家名单">
+          <div class="lineup-team" id="lineup-alpha" aria-label="Alpha"></div>
+          <div class="lineup-team" id="lineup-bravo" aria-label="Bravo"></div>
         </section>
-
-        <div class="lower-tools" aria-label="快捷画面控制">
-          <button class="lower-lighting" id="lower-lighting" type="button" aria-label="切换两侧灯光模式">灯光 <strong>正常</strong></button>
-          <button class="lower-bloom" id="lower-bloom" type="button" aria-pressed="true">泛光 <strong>开</strong></button>
-          <button class="lower-dof" id="lower-dof" type="button" aria-pressed="true">景深 <strong>开</strong></button>
-          <button class="lower-reset" id="lower-reset" type="button">复位</button>
-        </div>
-
         <div class="rails" aria-hidden="true"></div>
       </footer>
 

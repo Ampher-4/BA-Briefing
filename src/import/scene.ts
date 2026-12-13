@@ -392,6 +392,7 @@ export function buildScene(model: ReplayModel, metadata: ReplayMetadata, roster:
     format: 1,
     match: model.Id,
     client: model.ClientVersion ?? "",
+    ...(hasStart ? { startedAt: recordedStart } : {}),
     map: metadata.mapSceneName ?? null,
     mapName: metadata.mapName ?? "",
     duration: r1(metadata.matchDurationSeconds ?? model.Duration ?? 0),
@@ -519,4 +520,3 @@ function carriedIntervals(samples: Sample[], death: number | null, carriers: Car
   }
   return merged;
 }
-

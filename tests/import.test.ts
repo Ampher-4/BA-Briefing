@@ -9,7 +9,7 @@ import { unitClass } from "../src/import/scene";
 import { Reader, sizedPacket } from "../src/import/wire";
 import { archive, MATCH, radarStream } from "./fixture";
 import { statusAt } from "../src/replay/unit-status";
-import { radarStatusAt, supplyLabelAt } from "../src/replay/scene";
+import { prepareScene, radarStatusAt, supplyLabelAt } from "../src/replay/scene";
 
 const scene = () => readArchive(archive());
 
@@ -18,6 +18,7 @@ describe("readArchive", () => {
     const s = scene();
     expect([s.format, s.match, s.client]).toEqual([1, MATCH, "test-1"]);
     expect([s.map, s.mapName]).toEqual(["Testland", "Testland"]);
+    expect(prepareScene(s).startedAt).toBe(1000);
     expect(s.duration).toBe(118);
     expect(s.winner).toBe("bravo");
     expect(s.zoneCount).toBe(5);
@@ -58,6 +59,7 @@ describe("readArchive", () => {
 
   test("custom rooms use the battle phase for stream events and align Unix deaths to it", () => {
     const s = readArchive(archive(MATCH, undefined, 0));
+    expect(prepareScene(s).startedAt).toBeUndefined();
     expect(s.units[0].born).toBe(8.5);
     expect(s.units[0].track[0]).toBe(8.5);
     expect(s.shots[0][0]).toBe(51.5);

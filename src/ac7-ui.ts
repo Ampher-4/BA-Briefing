@@ -3,7 +3,7 @@
 // - 右侧选中单位情报观测窗（含真实单位剪影光学画布、实时三维坐标与右向左 45° 细折线引线）
 // - 统一左侧画面选项分区中的全屏切换、两侧灯效模式与 Bloom/DOF 光学后期调参
 
-import { t, type Message } from "./i18n";
+import { t } from "./i18n";
 import { minimapToWorld, worldToMinimap } from "./replay/ac7-cartography";
 import { defaultAc7PostTuning, type Ac7PostTuning } from "./replay/ac7-post";
 import { loadCaptionIcons, resolveUnitIcon } from "./replay/kill-feed";
@@ -63,12 +63,6 @@ const LIGHTING_HEX: Record<LightingMode, number> = {
   dual: 0x7c54c8,
 };
 
-const LIGHTING_LABEL: Record<LightingMode, Message> = {
-  blue: "正常",
-  red: "危机时刻",
-  dual: "双色",
-};
-
 interface LampTuning {
   intensity: number;
   radius: number;
@@ -103,18 +97,14 @@ export function mountAc7Hud(viewer: ReplayViewer, onFrame?: () => void) {
   const upperTargetReadout = $("upper-target-readout");
   const upperSlotMap = $("upper-slot-map");
   const upperSlotMode = $("upper-slot-mode");
-  const upperSlotElo = $("upper-slot-elo");
+  const upperStart = $("upper-start");
+  const upperStartTime = $<HTMLTimeElement>("upper-slot-start");
   const upperSlotVer = $("upper-slot-ver");
   const lowerPlayStatus = $("lower-play-status");
   const lowerPhases = $("lower-phases");
   const matchLineup = $("match-lineup");
-  const lineupToggle = $<HTMLButtonElement>("lineup-toggle");
   const lineupAlpha = $("lineup-alpha");
   const lineupBravo = $("lineup-bravo");
-  const lowerLighting = $<HTMLButtonElement>("lower-lighting");
-  const lowerBloom = $<HTMLButtonElement>("lower-bloom");
-  const lowerDof = $<HTMLButtonElement>("lower-dof");
-  const lowerReset = $<HTMLButtonElement>("lower-reset");
   const specSector = $("spec-sector");
   const specMatch = $("spec-match");
   const specContacts = $("spec-contacts");
@@ -160,7 +150,9 @@ export function mountAc7Hud(viewer: ReplayViewer, onFrame?: () => void) {
   let lastHeight = 0;
   let iconAtlas: HTMLImageElement | null = null;
   let reconTintCanvas: HTMLCanvasElement | null = null;
-  let lastLineupKey = "";
+  let lastSummaryScene: ReplayScene | null | undefined;
+  let lastLineupScene: ReplayScene | null | undefined;
+  let lastLineupColors = "";
   let lastPhaseScene: ReplayScene | null | undefined = undefined;
   let phaseButtons: { time: number; button: HTMLButtonElement }[] = [];
 
@@ -216,27 +208,17 @@ export function mountAc7Hud(viewer: ReplayViewer, onFrame?: () => void) {
 
   // ---------------------------------------------------------------- 灯光 & 光学后期层级调参
 
-  function syncLowerLightingLabel() {
-    const strong = lowerLighting.querySelector("strong");
-    if (strong) strong.textContent = t(LIGHTING_LABEL[lightingMode]);
-  }
-
   function applyLighting(nextMode: string = lightingMode) {
     lightingMode = (nextMode in LIGHTING_HEX ? nextMode : "blue") as LightingMode;
     document.body.dataset.lighting = lightingMode;
     for (const btn of lightingButtons) {
       btn.setAttribute("aria-pressed", String(btn.dataset.mode === lightingMode));
     }
-    syncLowerLightingLabel();
     viewer.setLampColor(LIGHTING_HEX[lightingMode]);
   }
   for (const btn of lightingButtons) {
     btn.onclick = () => applyLighting(btn.dataset.mode ?? "blue");
   }
-  lowerLighting.onclick = () => {
-    const idx = LIGHTING_ORDER.indexOf(lightingMode);
-    applyLighting(LIGHTING_ORDER[(idx + 1) % LIGHTING_ORDER.length]);
-  };
 
   function applyLampVars() {
     const rootStyle = document.documentElement.style;
@@ -255,49 +237,11 @@ export function mountAc7Hud(viewer: ReplayViewer, onFrame?: () => void) {
     bloomCheck.checked = tuning.bloom.enabled;
     bloomState.textContent = tuning.bloom.enabled ? onText : offText;
     branchBloom.dataset.disabled = String(!tuning.bloom.enabled);
-    lowerBloom.setAttribute("aria-pressed", String(tuning.bloom.enabled));
-    const lbStrong = lowerBloom.querySelector("strong");
-    if (lbStrong) lbStrong.textContent = tuning.bloom.enabled ? onText : offText;
 
     dofCheck.checked = tuning.dof.enabled;
     dofState.textContent = tuning.dof.enabled ? onText : offText;
     branchDof.dataset.disabled = String(!tuning.dof.enabled);
-    lowerDof.setAttribute("aria-pressed", String(tuning.dof.enabled));
-    const ldStrong = lowerDof.querySelector("strong");
-    if (ldStrong) ldStrong.textContent = tuning.dof.enabled ? onText : offText;
   }
-
-  lowerBloom.onclick = () => {
-    const next = !viewer.stage.getPostTuning().bloom.enabled;
-    viewer.stage.setPostTuning({ bloom: { enabled: next } });
-    syncPostControls(viewer.stage.getPostTuning());
-  };
-  lowerDof.onclick = () => {
-    const next = !viewer.stage.getPostTuning().dof.enabled;
-    viewer.stage.setPostTuning({ dof: { enabled: next } });
-    syncPostControls(viewer.stage.getPostTuning());
-  };
-  lowerReset.onclick = () => viewer.frameObjectives();
-
-  function syncLineupToggleState() {
-    const narrow = window.innerWidth <= 930;
-    const expanded = narrow
-      ? matchLineup.dataset.mobileOpen === "true"
-      : matchLineup.dataset.expanded !== "false";
-    lineupToggle.setAttribute("aria-expanded", String(expanded));
-  }
-  matchLineup.dataset.expanded = "true";
-  matchLineup.dataset.mobileOpen = "false";
-  syncLineupToggleState();
-  lineupToggle.onclick = () => {
-    if (window.innerWidth <= 930) {
-      matchLineup.dataset.mobileOpen = String(matchLineup.dataset.mobileOpen !== "true");
-    } else {
-      matchLineup.dataset.expanded = String(matchLineup.dataset.expanded !== "true");
-    }
-    syncLineupToggleState();
-    updateLeftDockBounds();
-  };
 
   function bindRange(id: string, digits: number, onChange: (value: number) => void, suffix = "") {
     const input = $<HTMLInputElement>(id);
@@ -432,26 +376,7 @@ export function mountAc7Hud(viewer: ReplayViewer, onFrame?: () => void) {
   // ---------------------------------------------------------------- 上下简报栏遥测、阶段跳转与左下玩家名单
 
   function renderTeamList(container: HTMLElement, label: string, list: ScenePlayer[]) {
-    const head = container.querySelector<HTMLElement>(".lineup-team-head b");
-    const avgEl = container.querySelector<HTMLElement>(".team-avg");
-    const listEl = container.querySelector<HTMLElement>(".lineup-list");
-    if (!head || !avgEl || !listEl) return;
-
-    head.textContent = `${label} / ${String(list.length).padStart(2, "0")}`;
-    const elos = list.map(p => p.elo).filter((v): v is number => typeof v === "number");
-    avgEl.textContent = elos.length
-      ? `AVG ${Math.round(elos.reduce((a, b) => a + b, 0) / elos.length)}`
-      : "";
-
-    if (!list.length) {
-      const empty = document.createElement("div");
-      empty.className = "lineup-empty";
-      empty.textContent = "—";
-      listEl.replaceChildren(empty);
-      return;
-    }
-
-    listEl.replaceChildren(
+    container.replaceChildren(
       ...list.map(player => {
         const row = document.createElement("div");
         row.className = "lineup-row";
@@ -465,15 +390,13 @@ export function mountAc7Hud(viewer: ReplayViewer, onFrame?: () => void) {
         const displayName = player.name || `#${player.id}`;
         name.textContent = displayName;
 
-        const elo = document.createElement("span");
-        elo.className = "lp-elo";
-        elo.dataset.empty = String(player.elo === undefined);
-        elo.textContent = player.elo !== undefined ? String(player.elo) : "—";
-
-        const lvl = document.createElement("span");
-        lvl.className = "lp-lvl";
-        lvl.dataset.empty = String(player.level === undefined);
-        lvl.textContent = player.level !== undefined ? `LV.${player.level}` : "LV.—";
+        const stats = document.createElement("span");
+        stats.className = "lp-stats";
+        stats.textContent = [
+          player.elo !== undefined ? "ELO " + player.elo : "",
+          player.level !== undefined ? "LV." + player.level : "",
+          player.isBot ? "AI" : "",
+        ].filter(Boolean).join(" ");
 
         const details = [displayName, label];
         if (player.elo !== undefined) {
@@ -486,18 +409,18 @@ export function mountAc7Hud(viewer: ReplayViewer, onFrame?: () => void) {
         if (player.isBot) details.push("AI");
         row.title = details.join(" · ");
 
-        row.append(dot, name, elo, lvl);
+        row.setAttribute("aria-label", row.title);
+        row.append(dot, name, stats);
         return row;
       }),
     );
   }
 
   function syncLineup(scene: ReplayScene | null) {
-    const key = scene
-      ? `${scene.match}|${scene.players.map(p => `${p.id}:${p.name}:${p.elo ?? ""}:${p.level ?? ""}:${viewer.styleOf(p.id)?.color ?? ""}`).join(",")}`
-      : "empty";
-    if (key === lastLineupKey) return;
-    lastLineupKey = key;
+    const colors = scene?.players.map(p => viewer.styleOf(p.id)?.color).join(",") ?? "";
+    if (scene === lastLineupScene && colors === lastLineupColors) return;
+    lastLineupScene = scene;
+    lastLineupColors = colors;
     const alpha = scene ? scene.players.filter(p => p.team === "alpha") : [];
     const bravo = scene ? scene.players.filter(p => p.team === "bravo") : [];
     renderTeamList(lineupAlpha, "ALPHA", alpha);
@@ -555,35 +478,26 @@ export function mountAc7Hud(viewer: ReplayViewer, onFrame?: () => void) {
   }
 
   function syncUpperHud(scene: ReplayScene | null, aliveUnits: number) {
-    if (!scene) {
-      upperLinkStatus.textContent = "STS / STANDBY";
-      upperMatchReadout.textContent = "ID / —";
-      upperUnitReadout.textContent = "UNIT / 00";
-      upperTargetReadout.textContent = "TGT / 00";
-      upperSlotMap.textContent = "STANDBY";
-      upperSlotMode.textContent = "—";
-      upperSlotElo.textContent = "—";
-      upperSlotVer.textContent = "—";
-      return;
-    }
-    const mapLabel = (scene.mapName || scene.map || "UNKNOWN").toUpperCase();
-    const alphaCount = scene.players.filter(p => p.team === "alpha").length;
-    const bravoCount = scene.players.filter(p => p.team === "bravo").length;
-    const playerElos = scene.players.map(p => p.elo).filter((v): v is number => typeof v === "number");
-    const eloMin = scene.eloLow ?? (playerElos.length ? Math.min(...playerElos) : undefined);
-    const eloMax = scene.eloHigh ?? (playerElos.length ? Math.max(...playerElos) : undefined);
-    const eloText = eloMin !== undefined && eloMax !== undefined
-      ? (eloMin === eloMax ? String(eloMin) : `${eloMin}–${eloMax}`)
-      : "—";
+    upperUnitReadout.textContent = "UNIT / " + String(aliveUnits).padStart(2, "0");
+    if (scene === lastSummaryScene) return;
+    lastSummaryScene = scene;
+    upperLinkStatus.textContent = scene ? "STS / ONLINE" : "STS / STANDBY";
+    upperMatchReadout.textContent = scene ? `ID / #${scene.match}` : "ID / —";
+    upperTargetReadout.textContent = "TGT / " + String(scene?.zones.length ?? 0).padStart(2, "0");
+    upperSlotMap.textContent = scene ? (scene.mapName || scene.map || "UNKNOWN").toUpperCase() : "STANDBY";
+    const alpha = scene?.players.filter(p => p.team === "alpha").length ?? 0;
+    const bravo = scene?.players.filter(p => p.team === "bravo").length ?? 0;
+    upperSlotMode.textContent = scene ? `${alpha}V${bravo} · ${clock(scene.duration)}` : "—";
+    upperSlotVer.textContent = scene?.client || "—";
 
-    upperLinkStatus.textContent = "STS / ONLINE";
-    upperMatchReadout.textContent = `ID / #${scene.match}`;
-    upperUnitReadout.textContent = `UNIT / ${String(aliveUnits).padStart(2, "0")}`;
-    upperTargetReadout.textContent = `TGT / ${String(scene.zones.length).padStart(2, "0")}`;
-    upperSlotMap.textContent = mapLabel;
-    upperSlotMode.textContent = `${alphaCount}V${bravoCount} · ${clock(scene.duration)}`;
-    upperSlotElo.textContent = eloText;
-    upperSlotVer.textContent = scene.client || "FMT 1";
+    const start = scene?.startedAt ? new Date(scene.startedAt * 1000) : null;
+    upperStart.hidden = !start || !Number.isFinite(start.getTime());
+    if (start && !upperStart.hidden) {
+      const two = (value: number) => String(value).padStart(2, "0");
+      upperStartTime.dateTime = start.toISOString();
+      upperStartTime.textContent = `${start.getFullYear()}-${two(start.getMonth() + 1)}-${two(start.getDate())} ${two(start.getHours())}:${two(start.getMinutes())}`;
+      upperStartTime.title = start.toLocaleString(undefined, { timeZoneName: "short" });
+    }
   }
 
   // ---------------------------------------------------------------- 右下小地图与微遥测更新
@@ -763,7 +677,7 @@ export function mountAc7Hud(viewer: ReplayViewer, onFrame?: () => void) {
     // 4. 真实单位剪影或补给菱形图标
     const iconRect = sceneUnit ? resolveUnitIcon(sceneUnit) : null;
     if (iconAtlas && iconRect) {
-      const targetW = Math.min(w * 0.72, 178);
+      const targetW = Math.min(w * 0.72, 178, h * 0.92 * iconRect.width / iconRect.height);
       const targetH = targetW * (iconRect.height / iconRect.width);
       const dx = (w - targetW) * 0.5;
       const dy = (h - targetH) * 0.5;
@@ -944,7 +858,6 @@ export function mountAc7Hud(viewer: ReplayViewer, onFrame?: () => void) {
   }
 
   function refresh() {
-    syncLineupToggleState();
     updateLeftDockBounds();
     updateRightIntelBounds();
     resizeCanvases();
@@ -971,7 +884,6 @@ export function mountAc7Hud(viewer: ReplayViewer, onFrame?: () => void) {
   return {
     refresh,
     syncLabels() {
-      syncLowerLightingLabel();
       syncPostControls(viewer.stage.getPostTuning());
       syncFullscreenLabel();
     },

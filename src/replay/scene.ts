@@ -36,6 +36,8 @@ export interface SceneFile {
   format: 1;
   match: number;
   client: string;
+  /** 回放统计记录的开战 Unix 秒数。旧版展示数据和部分自定义房间未记录。 */
+  startedAt?: number;
   /** 游戏里的场景名（回放元数据的 mapSceneName），用来找地图资源。 */
   map: string | null;
   mapName: string;
@@ -138,6 +140,8 @@ export interface SceneAmmo { name: string; kind: ProjectileKind; trajectory: num
 export interface ReplayScene {
   match: number;
   client: string;
+  /** 回放统计记录的开战 Unix 秒数。旧版展示数据和部分自定义房间未记录。 */
+  startedAt?: number;
   map: string | null;
   mapName: string;
   duration: number;
@@ -197,6 +201,7 @@ export function prepareScene(file: SceneFile): ReplayScene {
   return {
     match: file.match, client: file.client, map: file.map, mapName: file.mapName, duration: file.duration,
     winner: file.winner,
+    startedAt: file.startedAt,
     ...(file.eloLow !== undefined ? { eloLow: file.eloLow } : {}),
     ...(file.eloHigh !== undefined ? { eloHigh: file.eloHigh } : {}),
     players: file.players,
