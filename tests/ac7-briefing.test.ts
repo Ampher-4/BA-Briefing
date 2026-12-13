@@ -152,9 +152,21 @@ describe("Local sample replay smoke check", () => {
     expect(file.map).toBe("Ruda");
     expect(file.duration).toBeGreaterThan(2600);
     expect(file.units.length).toBeGreaterThan(0);
+    expect(file.players).toHaveLength(10);
+    expect(file.eloLow).toBeGreaterThan(0);
+    expect(file.eloHigh).toBeGreaterThanOrEqual(file.eloLow!);
+    for (const p of file.players) {
+      expect(p.name.length).toBeGreaterThan(0);
+      expect(p.elo).toBeGreaterThan(0);
+      expect(typeof p.eloDelta).toBe("number");
+      expect(p.level).toBeGreaterThan(0);
+      expect(p.country).toBeTruthy();
+    }
 
     const prepared = prepareScene(file);
     expect(prepared.byId.size).toBe(file.units.length);
+    expect(prepared.players[0].elo).toBe(file.players[0].elo);
+    expect(prepared.players[0].level).toBe(file.players[0].level);
   });
 });
 

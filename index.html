@@ -9,41 +9,117 @@
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
   </head>
   <body data-lighting="blue">
-    <!-- 顶部悬浮 AC7 指令标尺栏（远离浏览器上/左/右边框，不含任何画面选项） -->
-    <header class="bar" aria-label="功能栏">
-      <div class="bar-sys">
-        <span class="micro-pill">TAC-LINK</span>
-        <span class="brand-name">BA-BRIEFING</span>
-        <span class="bar-telemetry" id="bar-telemetry">SYS // STANDBY</span>
+    <!-- 顶部《皇牌空战：无限》简报功能栏（照搬 themes/ac7briefing 上栏样式，所有功能按钮集中于右上） -->
+    <header class="hud upper bar" aria-label="功能栏">
+      <div class="signal" aria-hidden="true">
+        <svg viewBox="0 0 600 40" preserveAspectRatio="none">
+          <path d="M0 1H600 M0 18H600" stroke="currentColor" opacity=".46"/>
+          <path d="M0 6H600" stroke="currentColor" stroke-width="5" stroke-dasharray="9 23"/>
+          <path d="M0 15H600" stroke="currentColor" stroke-width="5" stroke-dasharray="1 4"/>
+          <path d="M0 13H600" stroke="currentColor" stroke-width="9" stroke-dasharray="1 15"/>
+          <path d="M20 33H39 M60 33H80 M114 33H182 M207 33H256 M333 33H352 M417 33H442 M468 33H545 M576 33H595" stroke="currentColor" stroke-width="4"/>
+          <path d="M15 33H598" stroke="currentColor" stroke-dasharray="12 4 2 3 4 29 1 64" opacity=".58"/>
+        </svg>
       </div>
 
-      <span class="bar-sep" aria-hidden="true"></span>
-
-      <nav class="bar-group" aria-label="核心功能">
-        <button class="bar-button" id="dock-toggle" type="button" aria-pressed="true" aria-controls="left-dock">总控栏</button>
-        <button class="bar-button bar-accent" id="quick-import" type="button">导入战报</button>
-        <a class="bar-button showcase" href="?showcase=10007718">展示对局</a>
-        <button class="bar-button" id="maps-open" type="button" aria-haspopup="dialog" aria-controls="map-preview">地图预览</button>
-        <button class="bar-button" id="models-open" type="button" aria-pressed="false">单位模型</button>
-        <button class="bar-button" id="trail-open" type="button" disabled>预览轨迹图</button>
-      </nav>
-
-      <div class="bar-group bar-right">
-        <span class="bar-sep" aria-hidden="true"></span>
-        <label class="bar-lang"><span>语言</span> <select id="language" aria-label="语言"><option value="zh-CN" lang="zh-CN">简体中文</option><option value="en" lang="en">English</option></select></label>
-        <a class="bar-button repo" href="https://github.com/JohnJinHM/BA-Briefing" target="_blank" rel="noreferrer">GitHub</a>
+      <div class="upper-data">
+        <div class="readings">
+          <span class="link-status" id="upper-link-status">STS / STANDBY</span>
+          <span id="upper-match-readout">ID / —</span>
+          <span id="upper-unit-readout">UNIT / 00</span>
+          <span id="upper-target-readout">TGT / 00</span>
+        </div>
+        <div class="upper-slots" aria-label="战局摘要">
+          <div class="upper-slot" data-active="true">
+            <span class="slot-k">MAP</span>
+            <strong id="upper-slot-map">STANDBY</strong>
+          </div>
+          <div class="upper-slot">
+            <span class="slot-k">MODE</span>
+            <strong id="upper-slot-mode">—</strong>
+          </div>
+          <div class="upper-slot">
+            <span class="slot-k">ELO</span>
+            <strong id="upper-slot-elo">—</strong>
+          </div>
+          <div class="upper-slot">
+            <span class="slot-k">VER</span>
+            <strong id="upper-slot-ver">—</strong>
+          </div>
+        </div>
       </div>
+
+      <div class="upper-actions">
+        <div class="system-line">
+          <span>BA-BRIEFING</span>
+          <select id="language" aria-label="语言">
+            <option value="zh-CN" lang="zh-CN">简体中文</option>
+            <option value="en" lang="en">English</option>
+          </select>
+          <a class="repo" href="https://github.com/JohnJinHM/BA-Briefing" target="_blank" rel="noreferrer">GitHub</a>
+        </div>
+        <nav class="commands" aria-label="核心功能">
+          <button id="dock-toggle" type="button" aria-pressed="true" aria-controls="left-dock">总控栏</button>
+          <button id="quick-import" type="button">导入战报</button>
+          <a class="showcase" href="?showcase=10007718">展示对局</a>
+          <button id="maps-open" type="button" aria-haspopup="dialog" aria-controls="map-preview">地图预览</button>
+          <button id="models-open" type="button" aria-pressed="false">单位模型</button>
+          <button id="trail-open" type="button" disabled>预览轨迹图</button>
+        </nav>
+      </div>
+
+      <div class="trace" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="ticks" aria-hidden="true"></div>
     </header>
 
     <main class="briefing-main">
       <!-- 全屏无边框三维全息回放舞台（透出上下悬浮栏背后） -->
       <section id="viewer" aria-label="回放"></section>
 
-      <!-- 两侧光学边缘拉丝灯效（与 04 实战地图一致，pointer-events: none） -->
+      <!-- 底部《皇牌空战：无限》简报控制栏（照搬 themes/ac7briefing 下栏，左下显示本局玩家名单/ELO/等级） -->
+      <footer class="hud lower" id="lower-hud" aria-label="简报控制">
+        <div class="ticks" aria-hidden="true"></div>
+        <div class="lower-readings">
+          <span class="transport-status" id="lower-play-status">REPLAY / IDLE</span>
+          <div class="shots" id="lower-phases" aria-label="阶段跳转"></div>
+        </div>
+
+        <section class="lineup" id="match-lineup" data-expanded="true" aria-label="双方玩家名单">
+          <div class="lineup-bar">
+            <span class="lineup-title">ROSTER</span>
+            <span class="lineup-sub" id="lineup-sub">ELO · LV</span>
+            <button class="lineup-toggle" id="lineup-toggle" type="button" aria-expanded="true" title="展开或折叠完整名单">▾</button>
+          </div>
+          <div class="lineup-teams" id="lineup-teams">
+            <div class="lineup-team alpha" id="lineup-alpha">
+              <div class="lineup-team-head"><b>ALPHA / 00</b><em class="team-avg"></em></div>
+              <div class="lineup-list"></div>
+            </div>
+            <div class="lineup-team bravo" id="lineup-bravo">
+              <div class="lineup-team-head"><b>BRAVO / 00</b><em class="team-avg"></em></div>
+              <div class="lineup-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <div class="lower-tools" aria-label="快捷画面控制">
+          <button class="lower-lighting" id="lower-lighting" type="button" aria-label="切换两侧灯光模式">灯光 <strong>正常</strong></button>
+          <button class="lower-bloom" id="lower-bloom" type="button" aria-pressed="true">泛光 <strong>开</strong></button>
+          <button class="lower-dof" id="lower-dof" type="button" aria-pressed="true">景深 <strong>开</strong></button>
+          <button class="lower-reset" id="lower-reset" type="button">复位</button>
+        </div>
+
+        <div class="rails" aria-hidden="true"></div>
+      </footer>
+
+      <!-- 两侧光学边缘拉丝灯效（对标 lighting_red 与附件 4/5，支持正常/危机时刻与参数微调） -->
       <div class="optical-lights" aria-hidden="true">
+        <span class="lamp-ambient lamp-ambient-left"></span>
+        <span class="lamp-ambient lamp-ambient-right"></span>
         <div class="lamp lamp-left">
           <span class="lamp-wash"></span>
           <span class="lamp-core"></span>
+          <span class="flare flare-halo"></span>
           <span class="flare flare-wide"></span>
           <span class="flare flare-mid"></span>
           <span class="flare flare-sharp"></span>
@@ -52,6 +128,7 @@
           <span class="lamp-wash"></span>
           <span class="lamp-core"></span>
           <span class="lamp-bokeh"></span>
+          <span class="flare flare-halo"></span>
           <span class="flare flare-wide"></span>
           <span class="flare flare-mid"></span>
           <span class="flare flare-sharp"></span>
@@ -228,19 +305,49 @@
                 </div>
 
                 <div class="vis-node">
-                  <label class="vis-row vis-parent vis-select-row">
+                  <div class="vis-row vis-parent vis-mode-row">
                     <span class="vis-label">两侧灯效</span>
-                    <select id="lighting-mode" aria-label="切换两侧灯光模式">
-                      <option value="blue">蓝光</option>
-                      <option value="red">红警</option>
-                      <option value="dual">双色</option>
-                    </select>
-                  </label>
+                    <div class="vis-seg" id="lighting-mode" role="group" aria-label="切换两侧灯光模式">
+                      <button type="button" data-mode="blue" aria-pressed="true">正常</button>
+                      <button type="button" data-mode="red" aria-pressed="false">危机时刻</button>
+                      <button type="button" data-mode="dual" aria-pressed="false">双色</button>
+                    </div>
+                  </div>
                   <div class="vis-children" id="branch-lamps">
                     <label class="vis-row vis-branch vis-slider">
-                      <span>拉丝强度</span>
-                      <input id="tune-lamp-intensity" type="range" min="0" max="1.8" step="0.05" value="1.00" />
+                      <span>总强度</span>
+                      <input id="tune-lamp-intensity" type="range" min="0" max="2" step="0.05" value="1.00" />
                       <output for="tune-lamp-intensity">1.00</output>
+                    </label>
+                    <label class="vis-row vis-branch vis-slider">
+                      <span>泛光半径</span>
+                      <input id="tune-lamp-radius" type="range" min="0.4" max="2.2" step="0.05" value="1.00" />
+                      <output for="tune-lamp-radius">1.00</output>
+                    </label>
+                    <label class="vis-row vis-branch vis-slider">
+                      <span>环境漫射</span>
+                      <input id="tune-lamp-wash" type="range" min="0" max="2" step="0.05" value="1.00" />
+                      <output for="tune-lamp-wash">1.00</output>
+                    </label>
+                    <label class="vis-row vis-branch vis-slider">
+                      <span>光源核心</span>
+                      <input id="tune-lamp-core" type="range" min="0" max="2" step="0.05" value="1.00" />
+                      <output for="tune-lamp-core">1.00</output>
+                    </label>
+                    <label class="vis-row vis-branch vis-slider">
+                      <span>横向高光</span>
+                      <input id="tune-lamp-streak" type="range" min="0" max="2" step="0.05" value="1.00" />
+                      <output for="tune-lamp-streak">1.00</output>
+                    </label>
+                    <label class="vis-row vis-branch vis-slider">
+                      <span>光束长度</span>
+                      <input id="tune-lamp-length" type="range" min="0.3" max="1.6" step="0.05" value="1.00" />
+                      <output for="tune-lamp-length">1.00</output>
+                    </label>
+                    <label class="vis-row vis-branch vis-slider">
+                      <span>垂直位置</span>
+                      <input id="tune-lamp-pos-y" type="range" min="45" max="85" step="1" value="72" />
+                      <output for="tune-lamp-pos-y">72%</output>
                     </label>
                   </div>
                 </div>

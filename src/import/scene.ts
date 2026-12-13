@@ -19,11 +19,28 @@ export interface ReplayModel {
   ClientVersion?: string;
   Duration?: number;
   WinnerTeam?: number | null;
+  EloLow?: number | null;
+  EloHigh?: number | null;
+  Summary?: {
+    Participants?: {
+      Id?: number;
+      Name?: string;
+      IsBot?: boolean;
+      Customization?: { Epaulet?: number | null };
+      OldRating?: number | null;
+      NewRating?: number | null;
+    }[];
+  };
   Details: {
     FightStatistic: {
       StartTime?: number | null;
       TotalObjectiveZonesCount?: number | null;
-      Data?: Record<string, { UnitData?: Record<string, { SpawnTime?: number | null; Cost?: number | string | null }> }>;
+      Data?: Record<string, {
+        OldRating?: number | null;
+        NewRating?: number | null;
+        OldTopPosition?: number | null;
+        UnitData?: Record<string, { SpawnTime?: number | null; Cost?: number | string | null }>;
+      }>;
     };
     UnitInfos?: { UnitId: number; Options?: number[]; Cost?: number | string | null }[];
     Units?: Record<string, { ClientId?: number | null; InfoIndex?: number | null }>;
@@ -32,7 +49,7 @@ export interface ReplayModel {
 }
 
 export interface ReplayMetadata { mapSceneName?: string | null; mapName?: string; matchDurationSeconds?: number | null }
-export interface ReplayRoster { players: { id: number; name?: string; teamSide: string }[] }
+export interface ReplayRoster { players: { id: number; name?: string; teamSide: string; country?: string; isBot?: boolean }[] }
 
 // ---------------------------------------------------------------- 分类
 
@@ -331,11 +348,45 @@ export function buildScene(model: ReplayModel, metadata: ReplayMetadata, roster:
     control.push(change);
   }
 
+  const finitePos = (v: number | null | undefined): number | undefined =>
+    typeof v === "number" && Number.isFinite(v) && v > 0 ? v : undefined;
+  const participantById = new Map<number, NonNullable<NonNullable<ReplayModel["Summary"]>["Participants"]>[number]>();
+  for (const part of model.Summary?.Participants ?? []) {
+    if (typeof part.Id === "number") participantById.set(part.Id, part);
+  }
+
   const players: SceneFile["players"] = [];
   for (const p of roster.players) {
     const team = p.teamSide.toLowerCase();
-    if (team === "alpha" || team === "bravo") players.push({ id: p.id, name: p.name ?? "", team });
+    if (team !== "alpha" && team !== "bravo") continue;
+    const part = participantById.get(p.id);
+    const stat = stats.Data?.[String(p.id)];
+    const oldRating = finitePos(part?.OldRating) ?? finitePos(stat?.OldRating);
+    const newRating = finitePos(part?.NewRating) ?? finitePos(stat?.NewRating);
+    const rating = oldRating ?? newRating;
+    const elo = rating !== undefined ? Math.round(rating) : undefined;
+    const eloDelta = oldRating !== undefined && newRating !== undefined ? Math.round(newRating - oldRating) : undefined;
+    const rawLevel = part?.Customization?.Epaulet;
+    const level = typeof rawLevel === "number" && Number.isSafeInteger(rawLevel) && rawLevel > 0 ? rawLevel : undefined;
+    const rawRank = stat?.OldTopPosition;
+    const rank = typeof rawRank === "number" && Number.isSafeInteger(rawRank) && rawRank > 0 ? rawRank : undefined;
+    const country = typeof p.country === "string" && p.country.trim() ? p.country.trim() : undefined;
+    const isBot = p.isBot || part?.IsBot ? true : undefined;
+    players.push({
+      id: p.id,
+      name: p.name ?? part?.Name ?? "",
+      team,
+      ...(elo !== undefined ? { elo } : {}),
+      ...(eloDelta !== undefined ? { eloDelta } : {}),
+      ...(level !== undefined ? { level } : {}),
+      ...(rank !== undefined ? { rank } : {}),
+      ...(country !== undefined ? { country } : {}),
+      ...(isBot ? { isBot } : {}),
+    });
   }
+
+  const eloLow = finitePos(model.EloLow);
+  const eloHigh = finitePos(model.EloHigh);
 
   return {
     format: 1,
@@ -345,6 +396,8 @@ export function buildScene(model: ReplayModel, metadata: ReplayMetadata, roster:
     mapName: metadata.mapName ?? "",
     duration: r1(metadata.matchDurationSeconds ?? model.Duration ?? 0),
     winner: model.WinnerTeam === 0 ? "alpha" : model.WinnerTeam === 1 ? "bravo" : null,
+    ...(eloLow !== undefined ? { eloLow: Math.round(eloLow) } : {}),
+    ...(eloHigh !== undefined ? { eloHigh: Math.round(eloHigh) } : {}),
     players,
     supplies,
     supplyExplosions: supplyBlasts.map(({ ms, position: [x, y, z], airborne }) => ({

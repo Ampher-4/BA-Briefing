@@ -219,5 +219,22 @@
   "可被 APS 拦截": "Intercepted by APS",
   "激光制导": "Laser-guided",
   "攻顶弹道": "Top-attack",
-  "制导特性": "Guidance"
+  "制导特性": "Guidance",
+  "正常": "Normal",
+  "危机时刻": "Crisis",
+  "总强度": "Master",
+  "泛光半径": "Bloom R",
+  "环境漫射": "Ambient",
+  "光源核心": "Core",
+  "横向高光": "Streak",
+  "光束长度": "Length",
+  "垂直位置": "Axis Y",
+  "战局摘要": "Match summary",
+  "简报控制": "Briefing controls",
+  "阶段跳转": "Phase jump",
+  "双方玩家名单": "Match player roster",
+  "展开或折叠完整名单": "Expand or collapse full roster",
+  "快捷画面控制": "Quick display controls",
+  "景深": "DOF",
+  "复位": "Reset"
 }

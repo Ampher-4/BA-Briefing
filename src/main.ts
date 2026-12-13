@@ -11,6 +11,7 @@ import { mountAc7Hud } from "./ac7-ui";
 import { importReplay } from "./import";
 import { mountLegendEditor } from "./legend-editor";
 import { ac7Theme, clock, ReplayViewer, type SceneFile } from "./replay";
+import "./ac7-bars.css";
 import { teamPalette } from "./replay/player-palette";
 import { sampleTrack } from "./replay/scene";
 import { componentNames, damageNames, stressNames } from "./replay/unit-status";

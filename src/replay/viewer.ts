@@ -1226,6 +1226,10 @@ export class ReplayViewer {
       .filter((node): node is Element => node !== null);
     const topBar = document.querySelector<HTMLElement>(".bar");
     if (topBar && !document.body.classList.contains("hud-hidden")) nodes.push(topBar);
+    const lowerHud = document.getElementById("lower-hud");
+    if (lowerHud && !document.body.classList.contains("hud-hidden")) nodes.push(lowerHud);
+    const matchLineup = document.getElementById("match-lineup");
+    if (matchLineup && !document.body.classList.contains("hud-hidden")) nodes.push(matchLineup);
     const dock = document.getElementById("left-dock");
     if (dock && !dock.hidden && dock.dataset.collapsed !== "true") nodes.push(dock);
     const rightIntel = document.getElementById("right-intel");

@@ -10,7 +10,8 @@
   --edge-inset-x: clamp(28px, 3.4vw, 60px);
   --edge-inset-y: 16px;
   --bar-height: 40px;
-  --rail-x: clamp(84px, 8.2vw, 148px);
+  --rail-x: clamp(96px, 9.4vw, 188px);
+  --dock-top: max(calc(var(--cap, 110px) + 28px), clamp(114px, 16.5vh, 196px));
   --dock-width: clamp(236px, 18.5vw, 276px);
   --hud-safe-left: calc(var(--rail-x) + 18px + var(--dock-width) + 18px);
 
@@ -31,11 +32,22 @@
   --pink-glow: rgba(255, 58, 128, 0.58);
   --danger: #ff7ba9;
 
-  --lamp-left: 58, 148, 255;
-  --lamp-left-core: 190, 234, 255;
-  --lamp-right: 58, 148, 255;
-  --lamp-right-core: 190, 234, 255;
+  --lamp-left: 44, 134, 248;
+  --lamp-left-core: 156, 214, 255;
+  --lamp-right: 40, 122, 238;
+  --lamp-right-core: 146, 206, 255;
+  --lamp-ambient-l: 34, 106, 224;
+  --lamp-ambient-r: 30, 88, 200;
+  --lamp-ambient-alpha-l: 0.16;
+  --lamp-ambient-alpha-r: 0.10;
+  --lamp-bokeh-alpha: 0.07;
   --lamp-intensity: 1;
+  --lamp-bloom-radius: 1;
+  --lamp-wash-gain: 1;
+  --lamp-core-gain: 1;
+  --lamp-streak-gain: 1;
+  --lamp-streak-len: 1;
+  --lamp-pos-y: 72%;
 
   --font: "Segoe UI", "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
   --mono: "Cascadia Mono", Consolas, "SFMono-Regular", ui-monospace, monospace;
@@ -44,17 +56,27 @@
 }
 
 body[data-lighting="red"] {
-  --lamp-left: 245, 52, 108;
-  --lamp-left-core: 255, 198, 218;
-  --lamp-right: 238, 44, 104;
-  --lamp-right-core: 255, 190, 214;
+  --lamp-left: 224, 46, 108;
+  --lamp-left-core: 255, 168, 198;
+  --lamp-right: 232, 36, 98;
+  --lamp-right-core: 255, 162, 196;
+  --lamp-ambient-l: 196, 40, 108;
+  --lamp-ambient-r: 226, 34, 96;
+  --lamp-ambient-alpha-l: 0.28;
+  --lamp-ambient-alpha-r: 0.34;
+  --lamp-bokeh-alpha: 0.24;
 }
 
 body[data-lighting="dual"] {
-  --lamp-left: 72, 168, 255;
-  --lamp-left-core: 196, 236, 255;
-  --lamp-right: 238, 46, 108;
-  --lamp-right-core: 255, 192, 218;
+  --lamp-left: 44, 134, 248;
+  --lamp-left-core: 156, 214, 255;
+  --lamp-right: 232, 36, 98;
+  --lamp-right-core: 255, 162, 196;
+  --lamp-ambient-l: 34, 106, 224;
+  --lamp-ambient-r: 226, 34, 96;
+  --lamp-ambient-alpha-l: 0.16;
+  --lamp-ambient-alpha-r: 0.32;
+  --lamp-bokeh-alpha: 0.22;
 }
 
 body.dock-collapsed {
@@ -85,73 +107,7 @@ select {
 h1, h2, h3, p { margin: 0; }
 code { font: 11px var(--mono); color: var(--soft); overflow-wrap: anywhere; }
 
-/* ---------------------------------------------------------------- 顶部悬浮 AC7 标尺指令栏 (refs/bar_ref) */
-
-.bar {
-  position: fixed;
-  top: var(--edge-inset-y);
-  left: var(--edge-inset-x);
-  right: var(--edge-inset-x);
-  height: var(--bar-height);
-  z-index: 20;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 12px;
-  background: linear-gradient(180deg, rgba(5, 14, 28, 0.74), rgba(3, 9, 19, 0.56));
-  backdrop-filter: blur(9px);
-  border-top: 1px solid rgba(170, 228, 255, 0.44);
-  border-bottom: 1px solid rgba(146, 208, 242, 0.34);
-  border-left: 1px solid rgba(170, 228, 255, 0.42);
-  border-right: 1px solid rgba(170, 228, 255, 0.42);
-  box-shadow: 0 6px 26px rgba(0, 6, 16, 0.48), inset 0 1px 0 rgba(210, 242, 255, 0.1);
-  min-width: 0;
-  overflow-x: auto;
-  overflow-y: visible;
-  scrollbar-width: none;
-}
-.bar::-webkit-scrollbar { display: none; }
-
-/* bar_ref 标志性的底缘细密标尺刻度条 */
-.bar::after {
-  content: "";
-  position: absolute;
-  left: 6px;
-  right: 6px;
-  bottom: 0;
-  height: 4px;
-  pointer-events: none;
-  background:
-    repeating-linear-gradient(90deg, rgba(174, 228, 255, 0.5) 0 1px, transparent 1px 40px),
-    repeating-linear-gradient(90deg, rgba(140, 204, 240, 0.24) 0 1px, transparent 1px 8px);
-  background-size: 100% 4px, 100% 2px;
-  background-repeat: no-repeat;
-  background-position: 0 100%, 0 100%;
-}
-
-body.hud-hidden .bar {
-  opacity: 0;
-  pointer-events: none;
-}
-
-.bar-sys {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  flex: none;
-  white-space: nowrap;
-}
-.brand-name {
-  font: 700 11.5px/1 var(--mono);
-  letter-spacing: 0.14em;
-  color: #dff5ff;
-}
-.bar-telemetry {
-  font: 500 9.5px/1 var(--mono);
-  letter-spacing: 0.09em;
-  color: rgba(154, 206, 236, 0.78);
-  text-transform: uppercase;
-}
+/* ---------------------------------------------------------------- 微徽章（顶栏与左侧总控栏共用；顶栏与底栏阶梯样式位于 src/ac7-bars.css） */
 
 .micro-pill {
   display: inline-block;
@@ -161,76 +117,6 @@ body.hud-hidden .bar {
   letter-spacing: 0.08em;
   padding: 0 4px;
   white-space: nowrap;
-}
-
-.bar-sep {
-  width: 1px;
-  height: 16px;
-  background: rgba(136, 198, 232, 0.28);
-  flex: none;
-}
-.bar-group {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  flex: none;
-}
-.bar-right {
-  margin-left: auto;
-}
-
-.bar-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  flex: none;
-  min-height: 26px;
-  padding: 4px 9px;
-  background: transparent;
-  color: rgba(190, 224, 246, 0.84);
-  border: 1px solid transparent;
-  border-bottom: 1px solid rgba(132, 196, 232, 0.18);
-  font: 500 11px/1 var(--mono), var(--font);
-  letter-spacing: 0.06em;
-  text-decoration: none;
-  white-space: nowrap;
-  transition: color 0.15s, border-color 0.15s, background 0.15s;
-}
-.bar-button:hover:not(:disabled) {
-  color: #f0f9ff;
-  background: rgba(84, 182, 240, 0.14);
-  border-color: rgba(140, 214, 250, 0.34);
-}
-.bar-button:disabled {
-  opacity: 0.36;
-  cursor: default;
-}
-.bar-button[aria-pressed="true"] {
-  color: var(--cyan);
-  border-bottom-color: var(--cyan);
-  background: rgba(66, 168, 232, 0.16);
-}
-.bar-button.bar-accent {
-  color: #dff6ff;
-  border: 1px solid rgba(138, 214, 252, 0.44);
-  background: rgba(24, 82, 130, 0.34);
-}
-.bar-button.bar-accent:hover:not(:disabled) {
-  background: rgba(46, 128, 188, 0.46);
-  border-color: var(--cyan);
-}
-
-.bar-lang {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--muted);
-  font: 500 10.5px var(--mono), var(--font);
-  white-space: nowrap;
-}
-.bar-lang select {
-  font-size: 10.5px;
-  padding: 2px 6px;
 }
 
 /* ---------------------------------------------------------------- 全屏主全息舞台 */
@@ -249,10 +135,13 @@ body.hud-hidden .bar {
   inset: 0;
   width: 100%;
   height: 100%;
+}
+
+#viewer .rv-scene {
   z-index: 1;
 }
 
-/* ---------------------------------------------------------------- 两侧光学边灯与横向拉丝泛光 */
+/* ---------------------------------------------------------------- 两侧光学边灯与横向拉丝泛光（大半径柔和氛围 + 克制高光核心） */
 
 .optical-lights {
   position: absolute;
@@ -261,7 +150,44 @@ body.hud-hidden .bar {
   z-index: 2;
   mix-blend-mode: screen;
   overflow: hidden;
-  opacity: var(--lamp-intensity, 1);
+  transition: opacity 0.2s ease;
+}
+
+.lamp-ambient {
+  position: absolute;
+  display: block;
+  pointer-events: none;
+  transition: opacity 0.35s ease;
+}
+.lamp-ambient-left {
+  left: -18vw;
+  top: 2vh;
+  width: calc(54vw * (0.65 + 0.35 * var(--lamp-bloom-radius, 1)));
+  height: 96vh;
+  background: radial-gradient(
+    ellipse at 32% 46%,
+    rgba(var(--lamp-ambient-l), 1) 0%,
+    rgba(var(--lamp-ambient-l), 0.42) 40%,
+    rgba(var(--lamp-ambient-l), 0.12) 68%,
+    transparent 86%
+  );
+  filter: blur(calc(60px * var(--lamp-bloom-radius, 1)));
+  opacity: min(1, calc(var(--lamp-ambient-alpha-l, 0.16) * var(--lamp-wash-gain, 1) * var(--lamp-intensity, 1)));
+}
+.lamp-ambient-right {
+  right: -18vw;
+  top: 4vh;
+  width: calc(52vw * (0.65 + 0.35 * var(--lamp-bloom-radius, 1)));
+  height: 94vh;
+  background: radial-gradient(
+    ellipse at 68% 58%,
+    rgba(var(--lamp-ambient-r), 1) 0%,
+    rgba(var(--lamp-ambient-r), 0.44) 42%,
+    rgba(var(--lamp-ambient-r), 0.14) 70%,
+    transparent 88%
+  );
+  filter: blur(calc(60px * var(--lamp-bloom-radius, 1)));
+  opacity: min(1, calc(var(--lamp-ambient-alpha-r, 0.10) * var(--lamp-wash-gain, 1) * var(--lamp-intensity, 1)));
 }
 
 .lamp {
@@ -269,8 +195,8 @@ body.hud-hidden .bar {
   width: 1px;
   height: 1px;
 }
-.lamp-left { left: 0; top: 70%; }
-.lamp-right { right: 0; top: 67%; }
+.lamp-left { left: 0; top: var(--lamp-pos-y, 72%); }
+.lamp-right { right: 0; top: calc(var(--lamp-pos-y, 72%) - 2%); }
 
 .lamp-wash, .lamp-core, .lamp-bokeh, .flare {
   position: absolute;
@@ -279,59 +205,124 @@ body.hud-hidden .bar {
 }
 
 .lamp-left .lamp-wash {
-  left: -14vw; top: -24vh; width: 30vw; height: 48vh;
-  background: radial-gradient(ellipse at 42% 50%, rgba(var(--lamp-left), 0.24) 0%, rgba(var(--lamp-left), 0.08) 38%, rgba(var(--lamp-left), 0.015) 64%, transparent 82%);
-  filter: blur(18px);
+  left: calc(-20vw * (0.7 + 0.3 * var(--lamp-bloom-radius, 1)));
+  top: calc(-34vh * (0.7 + 0.3 * var(--lamp-bloom-radius, 1)));
+  width: calc(48vw * (0.7 + 0.3 * var(--lamp-bloom-radius, 1)));
+  height: calc(68vh * (0.7 + 0.3 * var(--lamp-bloom-radius, 1)));
+  background: radial-gradient(ellipse at 38% 50%, rgba(var(--lamp-left), 0.36) 0%, rgba(var(--lamp-left), 0.14) 40%, rgba(var(--lamp-left), 0.03) 68%, transparent 86%);
+  filter: blur(calc(42px * var(--lamp-bloom-radius, 1)));
+  opacity: min(1, calc(0.5 * var(--lamp-wash-gain, 1) * var(--lamp-intensity, 1)));
 }
 .lamp-right .lamp-wash {
-  right: -14vw; top: -24vh; width: 30vw; height: 48vh;
-  background: radial-gradient(ellipse at 58% 50%, rgba(var(--lamp-right), 0.22) 0%, rgba(var(--lamp-right), 0.075) 38%, rgba(var(--lamp-right), 0.015) 64%, transparent 82%);
-  filter: blur(18px);
+  right: calc(-20vw * (0.7 + 0.3 * var(--lamp-bloom-radius, 1)));
+  top: calc(-34vh * (0.7 + 0.3 * var(--lamp-bloom-radius, 1)));
+  width: calc(48vw * (0.7 + 0.3 * var(--lamp-bloom-radius, 1)));
+  height: calc(68vh * (0.7 + 0.3 * var(--lamp-bloom-radius, 1)));
+  background: radial-gradient(ellipse at 62% 50%, rgba(var(--lamp-right), 0.28) 0%, rgba(var(--lamp-right), 0.11) 40%, rgba(var(--lamp-right), 0.025) 68%, transparent 86%);
+  filter: blur(calc(42px * var(--lamp-bloom-radius, 1)));
+  opacity: min(1, calc(0.5 * var(--lamp-wash-gain, 1) * var(--lamp-intensity, 1)));
 }
 .lamp-left .lamp-core {
-  left: -46px; top: -54px; width: 136px; height: 108px; border-radius: 50%;
-  background: radial-gradient(circle at 38% 50%, rgba(var(--lamp-left-core), 0.72) 0%, rgba(var(--lamp-left), 0.42) 42%, transparent 74%);
-  filter: blur(8px);
+  left: calc(-110px * (0.7 + 0.3 * var(--lamp-bloom-radius, 1)));
+  top: calc(-110px * (0.7 + 0.3 * var(--lamp-bloom-radius, 1)));
+  width: calc(280px * (0.7 + 0.3 * var(--lamp-bloom-radius, 1)));
+  height: calc(220px * (0.7 + 0.3 * var(--lamp-bloom-radius, 1)));
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 50%, rgba(var(--lamp-left-core), 0.52) 0%, rgba(var(--lamp-left), 0.26) 44%, transparent 76%);
+  filter: blur(calc(28px * var(--lamp-bloom-radius, 1)));
+  opacity: min(1, calc(0.5 * var(--lamp-core-gain, 1) * var(--lamp-intensity, 1)));
 }
 .lamp-right .lamp-core {
-  right: -46px; top: -54px; width: 136px; height: 108px; border-radius: 50%;
-  background: radial-gradient(circle at 62% 50%, rgba(var(--lamp-right-core), 0.68) 0%, rgba(var(--lamp-right), 0.38) 42%, transparent 74%);
-  filter: blur(8px);
+  right: calc(-110px * (0.7 + 0.3 * var(--lamp-bloom-radius, 1)));
+  top: calc(-110px * (0.7 + 0.3 * var(--lamp-bloom-radius, 1)));
+  width: calc(280px * (0.7 + 0.3 * var(--lamp-bloom-radius, 1)));
+  height: calc(220px * (0.7 + 0.3 * var(--lamp-bloom-radius, 1)));
+  border-radius: 50%;
+  background: radial-gradient(circle at 62% 50%, rgba(var(--lamp-right-core), 0.40) 0%, rgba(var(--lamp-right), 0.20) 44%, transparent 76%);
+  filter: blur(calc(28px * var(--lamp-bloom-radius, 1)));
+  opacity: min(1, calc(0.5 * var(--lamp-core-gain, 1) * var(--lamp-intensity, 1)));
 }
 .lamp-right .lamp-bokeh {
-  right: 2.8vw; top: 2.2vh; width: 72px; height: 72px; border-radius: 50%;
-  background: radial-gradient(circle, rgba(var(--lamp-right-core), 0.18) 0%, rgba(var(--lamp-right), 0.24) 55%, transparent 76%);
-  filter: blur(6px);
+  right: 2.4vw;
+  top: 1.8vh;
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(var(--lamp-right-core), 0.32) 0%, rgba(var(--lamp-right), 0.52) 48%, transparent 78%);
+  filter: blur(calc(20px * var(--lamp-bloom-radius, 1)));
+  opacity: min(1, calc(var(--lamp-bokeh-alpha, 0.07) * var(--lamp-wash-gain, 1) * var(--lamp-intensity, 1)));
+}
+.lamp-left .flare-halo {
+  left: -4vw;
+  top: calc(-78px * var(--lamp-bloom-radius, 1));
+  width: calc(82vw * var(--lamp-streak-len, 1));
+  height: calc(156px * var(--lamp-bloom-radius, 1));
+  background: linear-gradient(90deg, rgba(var(--lamp-left), 0.28) 0%, rgba(var(--lamp-left), 0.10) 32%, rgba(var(--lamp-left), 0.02) 66%, transparent 100%);
+  filter: blur(calc(46px * var(--lamp-bloom-radius, 1)));
+  opacity: min(1, calc(0.5 * var(--lamp-wash-gain, 1) * var(--lamp-intensity, 1)));
 }
 .lamp-left .flare-wide {
-  left: -2vw; top: -26px; width: 62vw; height: 52px;
-  background: linear-gradient(90deg, rgba(var(--lamp-left), 0.22) 0%, rgba(var(--lamp-left), 0.09) 24%, rgba(var(--lamp-left), 0.02) 56%, transparent 100%);
-  filter: blur(16px);
+  left: -2vw;
+  top: calc(-42px * var(--lamp-bloom-radius, 1));
+  width: calc(76vw * var(--lamp-streak-len, 1));
+  height: calc(84px * var(--lamp-bloom-radius, 1));
+  background: linear-gradient(90deg, rgba(var(--lamp-left), 0.30) 0%, rgba(var(--lamp-left), 0.12) 28%, rgba(var(--lamp-left), 0.03) 62%, transparent 100%);
+  filter: blur(calc(26px * var(--lamp-bloom-radius, 1)));
+  opacity: min(1, calc(0.5 * var(--lamp-streak-gain, 1) * var(--lamp-intensity, 1)));
 }
 .lamp-left .flare-mid {
-  left: -1vw; top: -6px; width: 60vw; height: 12px;
-  background: linear-gradient(90deg, rgba(var(--lamp-left-core), 0.60) 0%, rgba(var(--lamp-left), 0.30) 18%, rgba(var(--lamp-left), 0.075) 52%, transparent 100%);
-  filter: blur(3.5px);
+  left: -1vw;
+  top: calc(-8px * (0.6 + 0.4 * var(--lamp-bloom-radius, 1)));
+  width: calc(70vw * var(--lamp-streak-len, 1));
+  height: calc(16px * (0.6 + 0.4 * var(--lamp-bloom-radius, 1)));
+  background: linear-gradient(90deg, rgba(var(--lamp-left-core), 0.54) 0%, rgba(var(--lamp-left), 0.24) 22%, rgba(var(--lamp-left), 0.05) 56%, transparent 100%);
+  filter: blur(calc(6.5px * var(--lamp-bloom-radius, 1)));
+  opacity: min(1, calc(0.5 * var(--lamp-streak-gain, 1) * var(--lamp-intensity, 1)));
 }
 .lamp-left .flare-sharp {
-  left: 0; top: -1px; width: 54vw; height: 2px;
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0.88) 0%, rgba(var(--lamp-left-core), 0.65) 14%, rgba(var(--lamp-left), 0.20) 48%, transparent 100%);
-  filter: blur(0.5px);
+  left: 0;
+  top: -1.25px;
+  width: calc(62vw * var(--lamp-streak-len, 1));
+  height: 2.5px;
+  background: linear-gradient(90deg, rgba(var(--lamp-left-core), 0.84) 0%, rgba(var(--lamp-left), 0.30) 24%, transparent 100%);
+  filter: blur(1.4px);
+  opacity: min(1, calc(0.5 * var(--lamp-streak-gain, 1) * var(--lamp-intensity, 1)));
+}
+.lamp-right .flare-halo {
+  right: -4vw;
+  top: calc(-78px * var(--lamp-bloom-radius, 1));
+  width: calc(78vw * var(--lamp-streak-len, 1));
+  height: calc(156px * var(--lamp-bloom-radius, 1));
+  background: linear-gradient(270deg, rgba(var(--lamp-right), 0.24) 0%, rgba(var(--lamp-right), 0.085) 32%, rgba(var(--lamp-right), 0.02) 66%, transparent 100%);
+  filter: blur(calc(46px * var(--lamp-bloom-radius, 1)));
+  opacity: min(1, calc(0.5 * var(--lamp-wash-gain, 1) * var(--lamp-intensity, 1)));
 }
 .lamp-right .flare-wide {
-  right: -2vw; top: -26px; width: 58vw; height: 52px;
-  background: linear-gradient(270deg, rgba(var(--lamp-right), 0.20) 0%, rgba(var(--lamp-right), 0.08) 24%, rgba(var(--lamp-right), 0.02) 56%, transparent 100%);
-  filter: blur(16px);
+  right: -2vw;
+  top: calc(-42px * var(--lamp-bloom-radius, 1));
+  width: calc(72vw * var(--lamp-streak-len, 1));
+  height: calc(84px * var(--lamp-bloom-radius, 1));
+  background: linear-gradient(270deg, rgba(var(--lamp-right), 0.26) 0%, rgba(var(--lamp-right), 0.10) 28%, rgba(var(--lamp-right), 0.025) 62%, transparent 100%);
+  filter: blur(calc(26px * var(--lamp-bloom-radius, 1)));
+  opacity: min(1, calc(0.5 * var(--lamp-streak-gain, 1) * var(--lamp-intensity, 1)));
 }
 .lamp-right .flare-mid {
-  right: -1vw; top: -6px; width: 56vw; height: 12px;
-  background: linear-gradient(270deg, rgba(var(--lamp-right-core), 0.56) 0%, rgba(var(--lamp-right), 0.28) 18%, rgba(var(--lamp-right), 0.07) 52%, transparent 100%);
-  filter: blur(3.5px);
+  right: -1vw;
+  top: calc(-8px * (0.6 + 0.4 * var(--lamp-bloom-radius, 1)));
+  width: calc(66vw * var(--lamp-streak-len, 1));
+  height: calc(16px * (0.6 + 0.4 * var(--lamp-bloom-radius, 1)));
+  background: linear-gradient(270deg, rgba(var(--lamp-right-core), 0.48) 0%, rgba(var(--lamp-right), 0.20) 22%, rgba(var(--lamp-right), 0.045) 56%, transparent 100%);
+  filter: blur(calc(6.5px * var(--lamp-bloom-radius, 1)));
+  opacity: min(1, calc(0.5 * var(--lamp-streak-gain, 1) * var(--lamp-intensity, 1)));
 }
 .lamp-right .flare-sharp {
-  right: 0; top: -1px; width: 50vw; height: 2px;
-  background: linear-gradient(270deg, rgba(255, 255, 255, 0.84) 0%, rgba(var(--lamp-right-core), 0.60) 14%, rgba(var(--lamp-right), 0.18) 48%, transparent 100%);
-  filter: blur(0.5px);
+  right: 0;
+  top: -1.25px;
+  width: calc(58vw * var(--lamp-streak-len, 1));
+  height: 2.5px;
+  background: linear-gradient(270deg, rgba(var(--lamp-right-core), 0.78) 0%, rgba(var(--lamp-right), 0.26) 24%, transparent 100%);
+  filter: blur(1.4px);
+  opacity: min(1, calc(0.5 * var(--lamp-streak-gain, 1) * var(--lamp-intensity, 1)));
 }
 
 /* ---------------------------------------------------------------- 45° 引线与投影呼出牌 */
@@ -386,7 +377,7 @@ body.hud-hidden .bar {
   top: 0;
   bottom: 0;
   left: var(--rail-x);
-  width: 20px;
+  width: 24px;
   pointer-events: none;
   z-index: 4;
 }
@@ -408,10 +399,10 @@ body.hud-hidden .vertical-rail { display: none; }
 
 .left-dock {
   position: absolute;
-  top: 72px;
+  top: var(--dock-top);
   left: calc(var(--rail-x) + 18px);
   width: var(--dock-width);
-  max-height: calc(100dvh - 148px);
+  max-height: var(--dock-max-h, calc(100dvh - var(--dock-top) - max(var(--foot, 110px), 132px) - 24px));
   z-index: 6;
   display: flex;
   flex-direction: column;
@@ -427,12 +418,12 @@ body.hud-hidden .left-dock {
   display: none;
 }
 
-/* 左侧顶部无框 BA 机翼徽标 + 2 行极简微遥测（对标附件 2/3/4） */
+/* 左侧顶部无框 BA 机翼徽标 + 2 行极简微遥测（对标 themes/ac7briefing Demo 与附件 1） */
 .rail-spec-head {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 0 2px 6px 2px;
+  gap: 8px;
+  padding: 0 2px 10px 2px;
 }
 .emblem {
   display: inline-flex;
@@ -922,10 +913,44 @@ body.hud-hidden .sat-window { display: none; }
   border-bottom: 0;
 }
 
-/* 三级滑块行（统一样式：图层不透明度 / 报幕 / 泛光 / 景深 / 拉丝强度） */
+/* 两侧灯效模式分段切换按钮组（正常 / 危机时刻 / 双色） */
+.vis-mode-row {
+  cursor: default;
+  justify-content: space-between;
+  gap: 6px;
+}
+.vis-seg {
+  display: inline-flex;
+  border: 1px solid rgba(138, 206, 244, 0.34);
+  background: rgba(4, 14, 28, 0.72);
+  flex: none;
+}
+.vis-seg button {
+  padding: 2px 6px;
+  border: 0;
+  border-right: 1px solid rgba(138, 206, 244, 0.2);
+  background: transparent;
+  color: var(--soft);
+  font: 600 9.5px/1.3 var(--mono), var(--font);
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  transition: background 0.14s, color 0.14s;
+}
+.vis-seg button:last-child { border-right: 0; }
+.vis-seg button:hover { color: #ffffff; background: rgba(74, 174, 236, 0.16); }
+.vis-seg button[aria-pressed="true"] {
+  background: rgba(96, 210, 255, 0.88);
+  color: #030d19;
+}
+.vis-seg button[data-mode="red"][aria-pressed="true"] {
+  background: rgba(242, 66, 126, 0.9);
+  color: #ffffff;
+}
+
+/* 三级滑块行（统一样式：图层不透明度 / 报幕 / 泛光 / 景深 / 两侧灯效） */
 .vis-slider {
   display: grid !important;
-  grid-template-columns: 54px minmax(0, 1fr) 36px;
+  grid-template-columns: 58px minmax(0, 1fr) 36px;
   align-items: center;
   gap: 6px;
 }
@@ -1763,12 +1788,31 @@ body.hud-hidden .range-labels {
   border-color: rgba(66, 178, 255, 0.72);
   border-left-color: #2da8ff;
 }
-.range-tag[data-kind="min"] {
-  border-color: rgba(255, 126, 157, 0.65);
-  border-left-color: #ff7e9d;
+.range-tag[data-faction="enemy"] {
+  background: rgba(20, 4, 14, 0.86);
+  border-color: rgba(255, 114, 154, 0.64);
+  border-left-color: #ff5c94;
 }
-.range-tag[data-kind="min"] strong {
-  color: #ffb8ca;
+.range-tag[data-faction="enemy"] strong {
+  color: #ffe6ef;
+  text-shadow: 0 0 8px rgba(255, 64, 126, 0.65);
+}
+.range-tag[data-faction="enemy"] span {
+  color: rgba(255, 210, 226, 0.92);
+}
+.range-tag[data-faction="enemy"][data-kind="highAir"] {
+  border-color: rgba(255, 70, 132, 0.76);
+  border-left-color: #ff3878;
+}
+.range-tag[data-kind="min"],
+.range-tag[data-faction="enemy"][data-kind="min"] {
+  border-color: rgba(255, 148, 102, 0.7);
+  border-left-color: #ff8e5c;
+}
+.range-tag[data-kind="min"] strong,
+.range-tag[data-faction="enemy"][data-kind="min"] strong {
+  color: #ffc5a8;
+  text-shadow: 0 0 8px rgba(255, 136, 86, 0.55);
 }
 
 /* 音效预览 & WebMCP 制作面板（在左侧栏内按需展开） */
@@ -1908,13 +1952,18 @@ body.hud-hidden .range-labels {
 @media (max-width: 1020px) {
   :root {
     --edge-inset-x: 16px;
-    --rail-x: 34px;
+    --rail-x: clamp(44px, 6vw, 72px);
     --dock-width: 256px;
   }
-  .bar-telemetry { display: none; }
   .right-intel[data-dossier="open"] {
     width: min(560px, calc(100vw - 32px));
     grid-template-columns: minmax(0, 1.25fr) minmax(216px, 0.9fr);
+  }
+}
+
+@media (max-height: 640px) {
+  :root {
+    --dock-top: max(calc(var(--cap, 78px) + 12px), 90px);
   }
 }
 
@@ -1922,18 +1971,18 @@ body.hud-hidden .range-labels {
   :root {
     --edge-inset-x: 10px;
     --edge-inset-y: 10px;
-    --rail-x: 10px;
+    --rail-x: 12px;
+    --dock-top: calc(var(--cap, 104px) + 6px);
     --dock-width: min(260px, calc(100vw - 38px));
   }
-  .bar { padding: 0 8px; gap: 5px; }
-  .left-dock { top: 60px; max-height: calc(100dvh - 152px); left: calc(var(--rail-x) + 14px); }
+  .left-dock { top: var(--dock-top); max-height: calc(100dvh - var(--dock-top) - var(--foot, 132px) - 8px); left: calc(var(--rail-x) + 14px); }
   .sat-window { display: none; }
   .right-intel,
   .right-intel[data-dossier="open"] {
-    top: 60px;
+    top: calc(var(--cap, 104px) + 4px);
     right: 10px;
     width: min(360px, calc(100vw - 20px));
-    max-height: calc(100dvh - 156px);
+    max-height: calc(100dvh - var(--cap, 104px) - var(--foot, 132px) - 10px);
     display: flex;
     flex-direction: column-reverse;
     overflow-y: auto;

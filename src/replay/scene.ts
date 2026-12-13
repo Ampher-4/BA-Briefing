@@ -14,6 +14,24 @@ import { isAirborneType, maxSpeedOf, modelKindOf, UnitType } from "./unit-kinds"
 
 // ---------------------------------------------------------------- 文件格式
 
+export interface ScenePlayer {
+  id: number;
+  name: string;
+  team: "alpha" | "bravo";
+  /** 赛前 ELO（取自回放模型的 OldRating / NewRating，旧场景可缺省）。 */
+  elo?: number;
+  /** 本局 ELO 变化值（NewRating - OldRating）。 */
+  eloDelta?: number;
+  /** 玩家等级/军衔（取自回放模型 Customization.Epaulet）。 */
+  level?: number;
+  /** 赛前天梯排名（OldTopPosition）。 */
+  rank?: number;
+  /** 玩家国家/阵营（如 USA / Russia）。 */
+  country?: string;
+  /** 是否为 AI 机器人。 */
+  isBot?: boolean;
+}
+
 export interface SceneFile {
   format: 1;
   match: number;
@@ -23,7 +41,10 @@ export interface SceneFile {
   mapName: string;
   duration: number;
   winner: "alpha" | "bravo" | null;
-  players: { id: number; name: string; team: "alpha" | "bravo" }[];
+  /** 本局 ELO 区间（取自回放模型 EloLow / EloHigh，可缺省）。 */
+  eloLow?: number;
+  eloHigh?: number;
+  players: ScenePlayer[];
   units: {
     id: number; player: number; unit: number; kind: UnitClass; name: string; foot?: boolean; cost?: number | null; thumbnail?: string | null;
     /** 单位表的 Type（2 徒步、4 车辆、8 旋翼、16 固定翼、32 舰船）与 Role；单位表里查不到时为空。 */
@@ -116,9 +137,13 @@ export interface SceneAmmo { name: string; kind: ProjectileKind; trajectory: num
 
 export interface ReplayScene {
   match: number;
+  client: string;
   map: string | null;
   mapName: string;
   duration: number;
+  winner: "alpha" | "bravo" | null;
+  eloLow?: number;
+  eloHigh?: number;
   players: SceneFile["players"];
   units: SceneUnit[];
   byId: Map<number, SceneUnit>;
@@ -170,7 +195,11 @@ export function prepareScene(file: SceneFile): ReplayScene {
     .map(([t, shooter, ammo, target, x, y, z]) => ({ t, shooter, ammo, target, point: x === undefined ? null : { x, y, z } }))
     .sort((a, b) => a.t - b.t);
   return {
-    match: file.match, map: file.map, mapName: file.mapName, duration: file.duration, players: file.players,
+    match: file.match, client: file.client, map: file.map, mapName: file.mapName, duration: file.duration,
+    winner: file.winner,
+    ...(file.eloLow !== undefined ? { eloLow: file.eloLow } : {}),
+    ...(file.eloHigh !== undefined ? { eloHigh: file.eloHigh } : {}),
+    players: file.players,
     units, byId: new Map(units.map(u => [u.id, u])), missiles, shots,
     ammo: new Map(Object.entries(file.ammo).flatMap(([k, v]) => (v ? [[Number(k), v] as const] : []))),
     buildingDestructions: file.buildingDestructions ?? [],

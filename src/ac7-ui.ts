@@ -3,11 +3,12 @@
 // - 右侧选中单位情报观测窗（含真实单位剪影光学画布、实时三维坐标与右向左 45° 细折线引线）
 // - 统一左侧画面选项分区中的全屏切换、两侧灯效模式与 Bloom/DOF 光学后期调参
 
-import { t } from "./i18n";
+import { t, type Message } from "./i18n";
 import { minimapToWorld, worldToMinimap } from "./replay/ac7-cartography";
 import { defaultAc7PostTuning, type Ac7PostTuning } from "./replay/ac7-post";
 import { loadCaptionIcons, resolveUnitIcon } from "./replay/kill-feed";
-import { sampleTrack, unitPhase } from "./replay/scene";
+import { clock } from "./replay/playback";
+import { sampleTrack, unitPhase, type ReplayScene, type ScenePlayer } from "./replay/scene";
 import type { ReplayViewer } from "./replay";
 
 export interface ScreenPoint {
@@ -53,10 +54,39 @@ export function compute45LeaderPoints(
   ];
 }
 
-const LIGHTING_HEX: Record<string, number> = {
-  blue: 0x2d8cff,
-  red: 0xe62c68,
+const LIGHTING_ORDER = ["blue", "red", "dual"] as const;
+type LightingMode = (typeof LIGHTING_ORDER)[number];
+
+const LIGHTING_HEX: Record<LightingMode, number> = {
+  blue: 0x287ee8,
+  red: 0xd42662,
   dual: 0x7c54c8,
+};
+
+const LIGHTING_LABEL: Record<LightingMode, Message> = {
+  blue: "正常",
+  red: "危机时刻",
+  dual: "双色",
+};
+
+interface LampTuning {
+  intensity: number;
+  radius: number;
+  wash: number;
+  core: number;
+  streak: number;
+  length: number;
+  posY: number;
+}
+
+const DEFAULT_LAMP_TUNING: LampTuning = {
+  intensity: 1.0,
+  radius: 1.0,
+  wash: 1.0,
+  core: 1.0,
+  streak: 1.0,
+  length: 1.0,
+  posY: 72,
 };
 
 const samplePos = { x: 0, y: 0, z: 0 };
@@ -67,12 +97,30 @@ export function mountAc7Hud(viewer: ReplayViewer, onFrame?: () => void) {
   const dock = $("left-dock");
   const dockToggle = $<HTMLButtonElement>("dock-toggle");
   const foldAllBtn = $<HTMLButtonElement>("fold-all");
-  const barTelemetry = $("bar-telemetry");
+  const upperLinkStatus = $("upper-link-status");
+  const upperMatchReadout = $("upper-match-readout");
+  const upperUnitReadout = $("upper-unit-readout");
+  const upperTargetReadout = $("upper-target-readout");
+  const upperSlotMap = $("upper-slot-map");
+  const upperSlotMode = $("upper-slot-mode");
+  const upperSlotElo = $("upper-slot-elo");
+  const upperSlotVer = $("upper-slot-ver");
+  const lowerPlayStatus = $("lower-play-status");
+  const lowerPhases = $("lower-phases");
+  const matchLineup = $("match-lineup");
+  const lineupToggle = $<HTMLButtonElement>("lineup-toggle");
+  const lineupAlpha = $("lineup-alpha");
+  const lineupBravo = $("lineup-bravo");
+  const lowerLighting = $<HTMLButtonElement>("lower-lighting");
+  const lowerBloom = $<HTMLButtonElement>("lower-bloom");
+  const lowerDof = $<HTMLButtonElement>("lower-dof");
+  const lowerReset = $<HTMLButtonElement>("lower-reset");
   const specSector = $("spec-sector");
   const specMatch = $("spec-match");
   const specContacts = $("spec-contacts");
 
-  const lightingSelect = $<HTMLSelectElement>("lighting-mode");
+  const lightingGroup = $("lighting-mode");
+  const lightingButtons = [...lightingGroup.querySelectorAll<HTMLButtonElement>("button[data-mode]")];
   const bloomCheck = $<HTMLInputElement>("tune-bloom-on");
   const bloomState = $("tune-bloom-state");
   const branchBloom = $("branch-bloom");
@@ -105,12 +153,16 @@ export function mountAc7Hud(viewer: ReplayViewer, onFrame?: () => void) {
   const leaderCtx = leaderCanvas.getContext("2d");
   const reconCtx = reconCanvas.getContext("2d");
 
-  let lampIntensity = 1.0;
+  let lightingMode: LightingMode = "blue";
+  const lampTuning: LampTuning = { ...DEFAULT_LAMP_TUNING };
   let currentMinimapUrl: string | null = null;
   let lastWidth = 0;
   let lastHeight = 0;
   let iconAtlas: HTMLImageElement | null = null;
   let reconTintCanvas: HTMLCanvasElement | null = null;
+  let lastLineupKey = "";
+  let lastPhaseScene: ReplayScene | null | undefined = undefined;
+  let phaseButtons: { time: number; button: HTMLButtonElement }[] = [];
 
   void loadCaptionIcons().then(img => {
     iconAtlas = img;
@@ -164,33 +216,100 @@ export function mountAc7Hud(viewer: ReplayViewer, onFrame?: () => void) {
 
   // ---------------------------------------------------------------- 灯光 & 光学后期层级调参
 
-  function applyLighting() {
-    const id = lightingSelect.value in LIGHTING_HEX ? lightingSelect.value : "blue";
-    document.body.dataset.lighting = id;
-    viewer.setLampColor(LIGHTING_HEX[id]);
+  function syncLowerLightingLabel() {
+    const strong = lowerLighting.querySelector("strong");
+    if (strong) strong.textContent = t(LIGHTING_LABEL[lightingMode]);
   }
-  lightingSelect.onchange = applyLighting;
+
+  function applyLighting(nextMode: string = lightingMode) {
+    lightingMode = (nextMode in LIGHTING_HEX ? nextMode : "blue") as LightingMode;
+    document.body.dataset.lighting = lightingMode;
+    for (const btn of lightingButtons) {
+      btn.setAttribute("aria-pressed", String(btn.dataset.mode === lightingMode));
+    }
+    syncLowerLightingLabel();
+    viewer.setLampColor(LIGHTING_HEX[lightingMode]);
+  }
+  for (const btn of lightingButtons) {
+    btn.onclick = () => applyLighting(btn.dataset.mode ?? "blue");
+  }
+  lowerLighting.onclick = () => {
+    const idx = LIGHTING_ORDER.indexOf(lightingMode);
+    applyLighting(LIGHTING_ORDER[(idx + 1) % LIGHTING_ORDER.length]);
+  };
+
+  function applyLampVars() {
+    const rootStyle = document.documentElement.style;
+    rootStyle.setProperty("--lamp-intensity", String(lampTuning.intensity));
+    rootStyle.setProperty("--lamp-bloom-radius", String(lampTuning.radius));
+    rootStyle.setProperty("--lamp-wash-gain", String(lampTuning.wash));
+    rootStyle.setProperty("--lamp-core-gain", String(lampTuning.core));
+    rootStyle.setProperty("--lamp-streak-gain", String(lampTuning.streak));
+    rootStyle.setProperty("--lamp-streak-len", String(lampTuning.length));
+    rootStyle.setProperty("--lamp-pos-y", `${lampTuning.posY}%`);
+  }
 
   function syncPostControls(tuning: Ac7PostTuning) {
+    const onText = t("开");
+    const offText = t("关");
     bloomCheck.checked = tuning.bloom.enabled;
-    bloomState.textContent = t(tuning.bloom.enabled ? "开" : "关");
+    bloomState.textContent = tuning.bloom.enabled ? onText : offText;
     branchBloom.dataset.disabled = String(!tuning.bloom.enabled);
+    lowerBloom.setAttribute("aria-pressed", String(tuning.bloom.enabled));
+    const lbStrong = lowerBloom.querySelector("strong");
+    if (lbStrong) lbStrong.textContent = tuning.bloom.enabled ? onText : offText;
 
     dofCheck.checked = tuning.dof.enabled;
-    dofState.textContent = t(tuning.dof.enabled ? "开" : "关");
+    dofState.textContent = tuning.dof.enabled ? onText : offText;
     branchDof.dataset.disabled = String(!tuning.dof.enabled);
+    lowerDof.setAttribute("aria-pressed", String(tuning.dof.enabled));
+    const ldStrong = lowerDof.querySelector("strong");
+    if (ldStrong) ldStrong.textContent = tuning.dof.enabled ? onText : offText;
   }
 
-  function bindRange(id: string, digits: number, onChange: (value: number) => void) {
+  lowerBloom.onclick = () => {
+    const next = !viewer.stage.getPostTuning().bloom.enabled;
+    viewer.stage.setPostTuning({ bloom: { enabled: next } });
+    syncPostControls(viewer.stage.getPostTuning());
+  };
+  lowerDof.onclick = () => {
+    const next = !viewer.stage.getPostTuning().dof.enabled;
+    viewer.stage.setPostTuning({ dof: { enabled: next } });
+    syncPostControls(viewer.stage.getPostTuning());
+  };
+  lowerReset.onclick = () => viewer.frameObjectives();
+
+  function syncLineupToggleState() {
+    const narrow = window.innerWidth <= 930;
+    const expanded = narrow
+      ? matchLineup.dataset.mobileOpen === "true"
+      : matchLineup.dataset.expanded !== "false";
+    lineupToggle.setAttribute("aria-expanded", String(expanded));
+  }
+  matchLineup.dataset.expanded = "true";
+  matchLineup.dataset.mobileOpen = "false";
+  syncLineupToggleState();
+  lineupToggle.onclick = () => {
+    if (window.innerWidth <= 930) {
+      matchLineup.dataset.mobileOpen = String(matchLineup.dataset.mobileOpen !== "true");
+    } else {
+      matchLineup.dataset.expanded = String(matchLineup.dataset.expanded !== "true");
+    }
+    syncLineupToggleState();
+    updateLeftDockBounds();
+  };
+
+  function bindRange(id: string, digits: number, onChange: (value: number) => void, suffix = "") {
     const input = $<HTMLInputElement>(id);
     const out = input.nextElementSibling as HTMLOutputElement | null;
+    const format = (v: number) => `${v.toFixed(digits)}${suffix}`;
     const set = (v: number) => {
       input.value = String(v);
-      if (out) out.textContent = v.toFixed(digits);
+      if (out) out.textContent = format(v);
     };
     input.addEventListener("input", () => {
       const v = input.valueAsNumber;
-      if (out) out.textContent = v.toFixed(digits);
+      if (out) out.textContent = format(v);
       onChange(v);
     });
     return set;
@@ -202,10 +321,13 @@ export function mountAc7Hud(viewer: ReplayViewer, onFrame?: () => void) {
   const setDofBlur = bindRange("tune-dof-blur", 1, v => viewer.stage.setPostTuning({ dof: { maxBlur: v } }));
   const setDofRange = bindRange("tune-dof-range", 2, v => viewer.stage.setPostTuning({ dof: { focusRange: v } }));
   const setDofOffset = bindRange("tune-dof-offset", 2, v => viewer.stage.setPostTuning({ dof: { focusOffset: v } }));
-  const setLampSlider = bindRange("tune-lamp-intensity", 2, v => {
-    lampIntensity = v;
-    document.documentElement.style.setProperty("--lamp-intensity", String(v));
-  });
+  const setLampIntensity = bindRange("tune-lamp-intensity", 2, v => { lampTuning.intensity = v; applyLampVars(); });
+  const setLampRadius = bindRange("tune-lamp-radius", 2, v => { lampTuning.radius = v; applyLampVars(); });
+  const setLampWash = bindRange("tune-lamp-wash", 2, v => { lampTuning.wash = v; applyLampVars(); });
+  const setLampCore = bindRange("tune-lamp-core", 2, v => { lampTuning.core = v; applyLampVars(); });
+  const setLampStreak = bindRange("tune-lamp-streak", 2, v => { lampTuning.streak = v; applyLampVars(); });
+  const setLampLength = bindRange("tune-lamp-length", 2, v => { lampTuning.length = v; applyLampVars(); });
+  const setLampPosY = bindRange("tune-lamp-pos-y", 0, v => { lampTuning.posY = v; applyLampVars(); }, "%");
 
   function syncAllOpticalControls() {
     const tuning = viewer.stage.getPostTuning();
@@ -215,8 +337,14 @@ export function mountAc7Hud(viewer: ReplayViewer, onFrame?: () => void) {
     setDofBlur(tuning.dof.maxBlur);
     setDofRange(tuning.dof.focusRange);
     setDofOffset(tuning.dof.focusOffset);
-    setLampSlider(lampIntensity);
-    document.documentElement.style.setProperty("--lamp-intensity", String(lampIntensity));
+    setLampIntensity(lampTuning.intensity);
+    setLampRadius(lampTuning.radius);
+    setLampWash(lampTuning.wash);
+    setLampCore(lampTuning.core);
+    setLampStreak(lampTuning.streak);
+    setLampLength(lampTuning.length);
+    setLampPosY(lampTuning.posY);
+    applyLampVars();
     syncPostControls(tuning);
   }
 
@@ -233,9 +361,8 @@ export function mountAc7Hud(viewer: ReplayViewer, onFrame?: () => void) {
       bloom: { ...defaultAc7PostTuning.bloom },
       dof: { ...defaultAc7PostTuning.dof },
     });
-    lightingSelect.value = "blue";
-    applyLighting();
-    lampIntensity = 1.0;
+    Object.assign(lampTuning, DEFAULT_LAMP_TUNING);
+    applyLighting("blue");
     syncAllOpticalControls();
   };
 
@@ -302,7 +429,164 @@ export function mountAc7Hud(viewer: ReplayViewer, onFrame?: () => void) {
     }
   }
 
-  // ---------------------------------------------------------------- 左侧小地图与微遥测更新
+  // ---------------------------------------------------------------- 上下简报栏遥测、阶段跳转与左下玩家名单
+
+  function renderTeamList(container: HTMLElement, label: string, list: ScenePlayer[]) {
+    const head = container.querySelector<HTMLElement>(".lineup-team-head b");
+    const avgEl = container.querySelector<HTMLElement>(".team-avg");
+    const listEl = container.querySelector<HTMLElement>(".lineup-list");
+    if (!head || !avgEl || !listEl) return;
+
+    head.textContent = `${label} / ${String(list.length).padStart(2, "0")}`;
+    const elos = list.map(p => p.elo).filter((v): v is number => typeof v === "number");
+    avgEl.textContent = elos.length
+      ? `AVG ${Math.round(elos.reduce((a, b) => a + b, 0) / elos.length)}`
+      : "";
+
+    if (!list.length) {
+      const empty = document.createElement("div");
+      empty.className = "lineup-empty";
+      empty.textContent = "—";
+      listEl.replaceChildren(empty);
+      return;
+    }
+
+    listEl.replaceChildren(
+      ...list.map(player => {
+        const row = document.createElement("div");
+        row.className = "lineup-row";
+        const color = viewer.styleOf(player.id)?.color;
+        const dot = document.createElement("i");
+        dot.className = "lp-dot";
+        if (color) dot.style.setProperty("--lp-color", color);
+
+        const name = document.createElement("span");
+        name.className = "lp-name";
+        const displayName = player.name || `#${player.id}`;
+        name.textContent = displayName;
+
+        const elo = document.createElement("span");
+        elo.className = "lp-elo";
+        elo.dataset.empty = String(player.elo === undefined);
+        elo.textContent = player.elo !== undefined ? String(player.elo) : "—";
+
+        const lvl = document.createElement("span");
+        lvl.className = "lp-lvl";
+        lvl.dataset.empty = String(player.level === undefined);
+        lvl.textContent = player.level !== undefined ? `LV.${player.level}` : "LV.—";
+
+        const details = [displayName, label];
+        if (player.elo !== undefined) {
+          const delta = player.eloDelta ? ` (${player.eloDelta > 0 ? "+" : ""}${player.eloDelta})` : "";
+          details.push(`ELO ${player.elo}${delta}`);
+        }
+        if (player.level !== undefined) details.push(`LV.${player.level}`);
+        if (player.rank !== undefined) details.push(`#${player.rank}`);
+        if (player.country) details.push(player.country);
+        if (player.isBot) details.push("AI");
+        row.title = details.join(" · ");
+
+        row.append(dot, name, elo, lvl);
+        return row;
+      }),
+    );
+  }
+
+  function syncLineup(scene: ReplayScene | null) {
+    const key = scene
+      ? `${scene.match}|${scene.players.map(p => `${p.id}:${p.name}:${p.elo ?? ""}:${p.level ?? ""}:${viewer.styleOf(p.id)?.color ?? ""}`).join(",")}`
+      : "empty";
+    if (key === lastLineupKey) return;
+    lastLineupKey = key;
+    const alpha = scene ? scene.players.filter(p => p.team === "alpha") : [];
+    const bravo = scene ? scene.players.filter(p => p.team === "bravo") : [];
+    renderTeamList(lineupAlpha, "ALPHA", alpha);
+    renderTeamList(lineupBravo, "BRAVO", bravo);
+  }
+
+  function syncPhases(scene: ReplayScene | null) {
+    if (scene !== lastPhaseScene) {
+      lastPhaseScene = scene;
+      phaseButtons = [];
+      if (!scene || scene.duration <= 0) {
+        lowerPhases.replaceChildren(
+          ...["A/N -", "HN -", "ASP -", "P/W -"].map(tag => {
+            const span = document.createElement("span");
+            span.className = "phase-tag";
+            span.textContent = tag;
+            return span;
+          }),
+        );
+      } else {
+        const d = scene.duration;
+        const marks: { time: number; label: string }[] = d >= 1800
+          ? [
+              { time: 0, label: "PHASE I" },
+              { time: 900, label: "PHASE II" },
+              { time: 1800, label: "PHASE III" },
+            ]
+          : [
+              { time: 0, label: "PHASE I" },
+              { time: Math.round(d / 3), label: "PHASE II" },
+              { time: Math.round((d * 2) / 3), label: "PHASE III" },
+            ];
+        phaseButtons = marks.map(m => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.dataset.time = clock(m.time);
+          btn.textContent = m.label;
+          btn.onclick = () => viewer.seek(m.time);
+          return { time: m.time, button: btn };
+        });
+        lowerPhases.replaceChildren(...phaseButtons.map(p => p.button));
+      }
+    }
+    if (!scene) {
+      lowerPlayStatus.textContent = "REPLAY / IDLE";
+      return;
+    }
+    lowerPlayStatus.textContent = viewer.isPlaying ? "REPLAY / PLAY" : "REPLAY / HOLD";
+    const now = viewer.time;
+    for (let i = 0; i < phaseButtons.length; i++) {
+      const start = phaseButtons[i].time;
+      const end = phaseButtons[i + 1]?.time ?? Infinity;
+      phaseButtons[i].button.setAttribute("aria-pressed", String(now >= start && now < end));
+    }
+  }
+
+  function syncUpperHud(scene: ReplayScene | null, aliveUnits: number) {
+    if (!scene) {
+      upperLinkStatus.textContent = "STS / STANDBY";
+      upperMatchReadout.textContent = "ID / —";
+      upperUnitReadout.textContent = "UNIT / 00";
+      upperTargetReadout.textContent = "TGT / 00";
+      upperSlotMap.textContent = "STANDBY";
+      upperSlotMode.textContent = "—";
+      upperSlotElo.textContent = "—";
+      upperSlotVer.textContent = "—";
+      return;
+    }
+    const mapLabel = (scene.mapName || scene.map || "UNKNOWN").toUpperCase();
+    const alphaCount = scene.players.filter(p => p.team === "alpha").length;
+    const bravoCount = scene.players.filter(p => p.team === "bravo").length;
+    const playerElos = scene.players.map(p => p.elo).filter((v): v is number => typeof v === "number");
+    const eloMin = scene.eloLow ?? (playerElos.length ? Math.min(...playerElos) : undefined);
+    const eloMax = scene.eloHigh ?? (playerElos.length ? Math.max(...playerElos) : undefined);
+    const eloText = eloMin !== undefined && eloMax !== undefined
+      ? (eloMin === eloMax ? String(eloMin) : `${eloMin}–${eloMax}`)
+      : "—";
+
+    upperLinkStatus.textContent = "STS / ONLINE";
+    upperMatchReadout.textContent = `ID / #${scene.match}`;
+    upperUnitReadout.textContent = `UNIT / ${String(aliveUnits).padStart(2, "0")}`;
+    upperTargetReadout.textContent = `TGT / ${String(scene.zones.length).padStart(2, "0")}`;
+    upperSlotMap.textContent = mapLabel;
+    upperSlotMode.textContent = `${alphaCount}V${bravoCount} · ${clock(scene.duration)}`;
+    upperSlotElo.textContent = eloText;
+    upperSlotVer.textContent = scene.client || "FMT 1";
+  }
+
+  // ---------------------------------------------------------------- 右下小地图与微遥测更新
 
   function renderMinimap() {
     const scene = viewer.scene;
@@ -320,17 +604,18 @@ export function mountAc7Hud(viewer: ReplayViewer, onFrame?: () => void) {
       satTargets.textContent = "TGT ×0";
       satUnits.textContent = "UNIT ×0";
       opName.textContent = "STANDBY // AWAITING REPLAY";
-      barTelemetry.textContent = "SYS // STANDBY";
       specSector.textContent = "STANDBY";
       specMatch.textContent = "—";
       specContacts.textContent = "0 / 0";
+      syncUpperHud(null, 0);
+      syncPhases(null);
+      syncLineup(null);
       return;
     }
 
     const mapLabel = (scene.mapName || scene.map || "UNKNOWN").toUpperCase();
     satMapName.textContent = mapLabel;
     opName.textContent = `OPERATION ${mapLabel}`;
-    barTelemetry.textContent = `ONLINE // ${mapLabel} #${scene.match}`;
     specSector.textContent = mapLabel;
     specMatch.textContent = `#${scene.match}`;
 
@@ -413,6 +698,9 @@ export function mountAc7Hud(viewer: ReplayViewer, onFrame?: () => void) {
     satTargets.textContent = `TGT ×${scene.zones.length}`;
     satUnits.textContent = `UNIT ×${aliveUnits}`;
     specContacts.textContent = `${aliveUnits} / ${scene.units.length}`;
+    syncUpperHud(scene, aliveUnits);
+    syncPhases(scene);
+    syncLineup(scene);
   }
 
   // ---------------------------------------------------------------- 右侧选中单位光学剪影观测画布
@@ -630,8 +918,9 @@ export function mountAc7Hud(viewer: ReplayViewer, onFrame?: () => void) {
       const mainRect = mainEl.getBoundingClientRect();
       const satRect = satWindow.getBoundingClientRect();
       if (satRect.height > 0) {
-        const intelTop = mainRect.top + 72;
-        const maxH = Math.max(220, Math.floor(satRect.top - intelTop - 16));
+        const intelOffset = parseFloat(window.getComputedStyle(rightIntel).top) || 84;
+        const intelTop = mainRect.top + intelOffset;
+        const maxH = Math.max(220, Math.floor(satRect.top - intelTop - 14));
         rightIntel.style.setProperty("--intel-max-h", `${maxH}px`);
         return;
       }
@@ -639,7 +928,24 @@ export function mountAc7Hud(viewer: ReplayViewer, onFrame?: () => void) {
     rightIntel.style.removeProperty("--intel-max-h");
   }
 
+  function updateLeftDockBounds() {
+    if (dock.dataset.collapsed === "true" || window.innerWidth <= 930) {
+      dock.style.removeProperty("--dock-max-h");
+      return;
+    }
+    const dockRect = dock.getBoundingClientRect();
+    const lineupRect = matchLineup.getBoundingClientRect();
+    if (lineupRect.height > 0 && dockRect.top > 0) {
+      const maxH = Math.max(180, Math.floor(lineupRect.top - dockRect.top - 12));
+      dock.style.setProperty("--dock-max-h", `${maxH}px`);
+    } else {
+      dock.style.removeProperty("--dock-max-h");
+    }
+  }
+
   function refresh() {
+    syncLineupToggleState();
+    updateLeftDockBounds();
     updateRightIntelBounds();
     resizeCanvases();
     renderMinimap();
@@ -650,6 +956,7 @@ export function mountAc7Hud(viewer: ReplayViewer, onFrame?: () => void) {
 
   const ro = new ResizeObserver(refresh);
   ro.observe(mainEl);
+  ro.observe(matchLineup);
   ro.observe(satFrame);
   ro.observe(satWindow);
   ro.observe(intelFrame);
@@ -664,6 +971,7 @@ export function mountAc7Hud(viewer: ReplayViewer, onFrame?: () => void) {
   return {
     refresh,
     syncLabels() {
+      syncLowerLightingLabel();
       syncPostControls(viewer.stage.getPostTuning());
       syncFullscreenLabel();
     },

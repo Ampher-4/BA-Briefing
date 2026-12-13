@@ -7,8 +7,10 @@ import { lowerBound, type ReplayScene, type SceneUnit } from "./scene";
 import type { PlayerStyle, ReplayTheme } from "./theme";
 
 const lifetime = 6;
-const rowHeight = 24;
+const headerHeight = 16;
+const rowHeight = 20;
 const gap = 2;
+const monoFont = '"Cascadia Mono", Consolas, "SFMono-Regular", "Microsoft YaHei UI", monospace';
 const slots = new Map(atlas.files.map((name, i) => [name, i]));
 const baseIcons: Record<string, number> = atlas.base;
 let image: Promise<HTMLImageElement | null> | undefined;
@@ -79,16 +81,18 @@ export class KillFeed {
     const width = Math.min(available, baseWidth * scale);
     const step = (rowHeight + gap) * scale;
     if (!step || !this.opacityPercent) return { rows: [], width, height: 0, scale };
-    const capacity = Math.max(1, Math.min(8, Math.floor(h * 0.46 / step)));
+    const capacity = Math.max(1, Math.min(8, Math.floor((h * 0.46 - headerHeight * scale) / step)));
     const rows = activeKills(scene, time, capacity);
-    return { rows, width, height: rows.length * step, scale };
+    const height = rows.length ? headerHeight * scale + rows.length * step + 2 * scale : 0;
+    return { rows, width, height, scale };
   }
 
   render(canvas: HTMLCanvasElement, layout: FeedLayout, time: number, pixelRatio: number,
          styles: Map<number, PlayerStyle>, theme: ReplayTheme, hud: HudStyle, reduceMotion: boolean) {
     const { rows, scale } = layout;
-    // 文字与底板取画面层的配色（viewer.css），名称取玩家色
-    const font = hud.font;
+    // 无边框 AC7 微遥测表风格（对标 themes/ac7briefing 右下 .telemetry-table）：
+    // 顶部/底部细冰青横线 + 表头列标 + 悬浮无底框等宽文本行，名称取玩家阵营色
+    const font = monoFont;
     if (!rows.length) return;
     const pixelsWide = Math.max(1, Math.round(layout.width * pixelRatio));
     const pixelsHigh = Math.max(1, Math.round(layout.height * pixelRatio));
@@ -98,40 +102,64 @@ export class KillFeed {
     ctx.resetTransform();
     ctx.clearRect(0, 0, pixelsWide, pixelsHigh);
     const width = layout.width / scale;
-    let bottom = rows.length * (rowHeight + gap);
-    ctx.setTransform(pixelsWide / width, 0, 0, pixelsHigh / bottom, 0, 0);
-    const stamp = width >= 350 ? 34 : 0;
+    const logicalHeight = headerHeight + rows.length * (rowHeight + gap) + 2;
+    let bottom = logicalHeight - 2;
+    ctx.setTransform(pixelsWide / width, 0, 0, pixelsHigh / logicalHeight, 0, 0);
+
+    const stamp = width >= 340 ? 38 : 0;
     const middle = 14;
-    const sideWidth = (width - stamp - middle) / 2;
+    const sideWidth = (width - stamp - middle - 4) / 2;
     const right = stamp + sideWidth + middle;
-    const iconWidth = width >= 290 ? 36 : 28;
+    const iconWidth = width >= 290 ? 28 : 22;
     const iconHeight = iconWidth * atlas.height / atlas.width;
-    const side = (unit: SceneUnit, x: number, y: number) => {
-      const centerY = y + rowHeight / 2;
-      const slot = slots.get(unit.thumbnail ?? "") ?? baseIcons[unit.unit];
-      ctx.fillStyle = hud.fg;
-      if (this.icons && slot !== undefined) {
-        const { columns, width: sw, height: sh } = atlas;
-        ctx.drawImage(this.icons, slot % columns * sw, Math.floor(slot / columns) * sh, sw, sh,
-          x + 4, centerY - iconHeight / 2, iconWidth, iconHeight);
-      } else {
-        ctx.font = '13px ' + font;
-        ctx.fillText("◇", x + 7, centerY);
-      }
-      const points = (unit.cost ?? "—") + " Pts";
-      ctx.font = '600 10px ' + font;
-      const pointsX = x + sideWidth - 7 - ctx.measureText(points).width;
-      ctx.fillStyle = hud.fg;
-      ctx.fillText(points, pointsX, centerY);
-      const nameX = x + iconWidth + 8;
-      ctx.font = '600 11px ' + font;
-      ctx.fillStyle = styles.get(unit.player)?.color ?? theme.players.neutral;
-      ctx.fillText(fitted(ctx, unit.name, pointsX - nameX - 5), nameX, centerY);
-    };
+
     ctx.save();
     ctx.textBaseline = "middle";
     ctx.textAlign = "left";
-    ctx.shadowBlur = 0;
+
+    // 表头横线与列标（复刻 .tel-head：上 0.56 亮青线 + 下 0.24 细线）
+    ctx.fillStyle = "rgba(196, 234, 255, 0.58)";
+    ctx.fillRect(0, 0.5, width, 1);
+    ctx.fillStyle = "rgba(196, 234, 255, 0.24)";
+    ctx.fillRect(0, headerHeight - 1.5, width, 0.75);
+
+    ctx.shadowColor = "rgba(2, 6, 14, 0.92)";
+    ctx.shadowBlur = 4;
+    ctx.font = `600 8px ${font}`;
+    ctx.fillStyle = "rgba(220, 244, 255, 0.92)";
+    const headY = headerHeight / 2;
+    if (stamp) ctx.fillText("TIME", 2, headY);
+    ctx.fillText("KILLER", stamp + 2, headY);
+    ctx.fillText("TARGET", right + 2, headY);
+    const ptsHead = "PTS";
+    ctx.fillText(ptsHead, width - 5 - ctx.measureText(ptsHead).width, headY);
+
+    const side = (unit: SceneUnit, x: number, y: number) => {
+      const centerY = y + rowHeight / 2;
+      const slot = slots.get(unit.thumbnail ?? "") ?? baseIcons[unit.unit];
+      if (this.icons && slot !== undefined) {
+        const { columns, width: sw, height: sh } = atlas;
+        ctx.save();
+        ctx.globalAlpha *= 0.9;
+        ctx.drawImage(this.icons, slot % columns * sw, Math.floor(slot / columns) * sh, sw, sh,
+          x + 2, centerY - iconHeight / 2, iconWidth, iconHeight);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = "rgba(196, 230, 250, 0.75)";
+        ctx.font = `11px ${font}`;
+        ctx.fillText("◇", x + 5, centerY);
+      }
+      const points = unit.cost != null ? `${unit.cost}P` : "—";
+      ctx.font = `500 8.5px ${font}`;
+      const pointsX = x + sideWidth - 4 - ctx.measureText(points).width;
+      ctx.fillStyle = "rgba(196, 230, 250, 0.78)";
+      ctx.fillText(points, pointsX, centerY);
+      const nameX = x + iconWidth + 5;
+      ctx.font = `600 9.5px ${font}`;
+      ctx.fillStyle = styles.get(unit.player)?.color ?? theme.players.neutral;
+      ctx.fillText(fitted(ctx, unit.name.toUpperCase(), pointsX - nameX - 4), nameX, centerY);
+    };
+
     for (let i = rows.length - 1; i >= 0; i--) {
       const { at, killer, victim } = rows[i];
       const age = time - at;
@@ -141,36 +169,49 @@ export class KillFeed {
       const top = bottom - rowHeight;
       ctx.save();
       ctx.globalAlpha *= enter * leave;
-      ctx.translate(reduceMotion ? 0 : (1 - enter + (1 - leave) ** 2) * 28, 0);
+      ctx.translate(reduceMotion ? 0 : (1 - enter + (1 - leave) ** 2) * 20, 0);
+
+      // 极轻透细底纹与底分隔线（无黑卡片框，兼顾全息通透感与亮背景可读性）
       const start = continued ? right : 0;
       ctx.save();
-      ctx.globalAlpha *= 0.55;
-      ctx.fillStyle = hud.ground;
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "rgba(2, 8, 18, 0.28)";
       ctx.fillRect(start, top, width - start, rowHeight);
-      ctx.restore();
+      ctx.fillStyle = "rgba(154, 214, 246, 0.12)";
+      ctx.fillRect(start, top + rowHeight - 0.5, width - start, 0.5);
       ctx.fillStyle = styles.get(victim.player)?.color ?? theme.players.neutral;
-      ctx.fillRect(width - 2, top, 2, rowHeight);
+      ctx.globalAlpha *= 0.88;
+      ctx.fillRect(width - 1.5, top + 3, 1.5, rowHeight - 6);
+      ctx.restore();
+
+      ctx.shadowColor = "rgba(2, 6, 14, 0.95)";
+      ctx.shadowBlur = 5;
       if (!continued) {
         const baseline = top + rowHeight / 2;
         if (stamp) {
-          ctx.font = '10px ' + font;
-          ctx.fillStyle = hud.soft;
-          ctx.fillText(clock(at), 5, baseline);
+          ctx.font = `500 8.5px ${font}`;
+          ctx.fillStyle = "rgba(176, 218, 244, 0.82)";
+          ctx.fillText(clock(at), 2, baseline);
         }
         if (killer) side(killer, stamp, top);
         else {
           ctx.fillStyle = hud.soft;
-          ctx.font = '11px ' + font;
-          ctx.fillText(fitted(ctx, t("击毁者未知"), sideWidth - 10), stamp + 5, baseline);
+          ctx.font = `500 9px ${font}`;
+          ctx.fillText(fitted(ctx, t("击毁者未知"), sideWidth - 8), stamp + 2, baseline);
         }
-        ctx.font = '600 14px ' + font;
-        ctx.fillStyle = hud.soft;
-        ctx.fillText("›", right - 10, baseline);
+        ctx.font = `600 11px ${font}`;
+        ctx.fillStyle = "rgba(182, 228, 252, 0.72)";
+        ctx.fillText("›", right - 9, baseline);
       }
       side(victim, right, top);
       ctx.restore();
       bottom -= (rowHeight + gap) * (reduceMotion ? 1 : enter);
     }
+
+    // 底部收口细青线
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "rgba(196, 234, 255, 0.30)";
+    ctx.fillRect(0, logicalHeight - 1, width, 0.75);
     ctx.restore();
   }
 }
