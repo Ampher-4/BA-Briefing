@@ -39,6 +39,15 @@ describe("unit arsenal lazy loader", () => {
 });
 
 describe("resolveUnitLoadout", () => {
+  it("keeps main and attached loadout slots with the same index", () => {
+    const file = readShard(628);
+    const combined = resolveUnitLoadout(file, [3068, 3072]);
+    const ids = combined.weapons.flatMap(weapon => weapon.rounds.map(round => round.id));
+    expect(ids.sort((a, b) => a - b)).toEqual([3, 9, 123, 127, 177]);
+    const repeated = resolveUnitLoadout(file, [3069, 3071]);
+    expect(repeated.weapons.find(weapon => weapon.id === 934)?.count).toBe(2);
+  });
+
   it("resolves M1A2 SEP v3 TUSK1 + Trophy customizations, APS, directional armor, and child cupola turrets", () => {
     const file = readShard(191);
     const zh = resolveUnitLoadout(file, [414], "zh-CN");

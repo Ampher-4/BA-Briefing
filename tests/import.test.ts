@@ -5,6 +5,8 @@ import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { describe, expect, test } from "vitest";
 
 import { readArchive } from "../src/import/archive";
+import { ammunitionStock } from "../src/arsenal/stock";
+import type { ResolvedWeapon } from "../src/arsenal/types";
 import { unitClass } from "../src/import/scene";
 import { Reader, sizedPacket } from "../src/import/wire";
 import { archive, MATCH, radarStream } from "./fixture";
@@ -138,6 +140,28 @@ describe("readArchive", () => {
     expect(s.shots).toEqual([[53.5, 30, 1, 20], [54.5, 30, 4, 0, 600, 0, -250]]);
     expect(Object.entries(s.ammo).map(([id, a]) => [id, a?.kind])).toEqual([["1", "shell"], ["4", "indirect"], ["5", "missile"]]);
     expect(s.ammo["5"]?.name).toBe("TOW-2A");
+  });
+
+  test("ammunition tracks include depletion, replenishment and rewind for both event streams", () => {
+    const replay = prepareScene(scene());
+    const unit = replay.byId.get(30)!;
+    expect(unit.ammunition).toEqual({
+      1: [[53.5, 7], [55.5, 9]],
+      4: [[54.5, 0], [55.5, 2]],
+      5: [[50.5, 3]],
+    });
+    const weapons = [
+      { rounds: [{ id: 1, quantity: 10 }, { id: 4, quantity: 2 }] },
+      { rounds: [{ id: 5, quantity: 4 }] },
+    ] as ResolvedWeapon[];
+    const [mixed, single] = ammunitionStock(replay, unit, weapons);
+    expect([10, 53, 53.5, 54.5, 55.5, 54].map(mixed.at)).toEqual([null, 12, 9, 7, 11, 9]);
+    expect(single.at(50.5)).toBe(3);
+    expect(mixed.estimated).toBe(false);
+    const old = ammunitionStock(replay, { ...unit, ammunition: undefined }, weapons);
+    expect(old[0].estimated).toBe(true);
+    expect([55.5, 53.5, 53].map(old[0].at)).toEqual([10, 11, 12]);
+    expect(old[1].at(50.5)).toBe(3);
   });
 
   test("zone control merges players until the owner changes", () => {

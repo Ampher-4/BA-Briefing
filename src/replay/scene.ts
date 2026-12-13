@@ -52,6 +52,8 @@ export interface SceneFile {
     /** 单位表的 Type（2 徒步、4 车辆、8 旋翼、16 固定翼、32 舰船）与 Role；单位表里查不到时为空。 */
     type?: number | null; role?: number | null;
     status?: UnitStatusTrack;
+    /** 按弹种编号记录的 [对局秒数, 剩余量]，旧展示文件无此字段。 */
+    ammunition?: Record<number, ValueSample[]>;
     options?: number[];
     /** 实时防空雷达开关轨迹（[t0, 1|0, t1, 1|0, ...]，由 0xd1 0x00 cmd=22 解码）。 */
     radar?: number[];
@@ -119,6 +121,7 @@ export interface SceneUnit {
   model: ModelKind;
   options?: number[];
   status?: UnitStatusTrack;
+  ammunition?: Record<number, ValueSample[]>;
   /** 实时防空雷达开关轨迹（[t0, 1|0, t1, 1|0, ...]）。 */
   radar?: number[];
   born: number;
@@ -185,6 +188,7 @@ export function prepareScene(file: SceneFile): ReplayScene {
       type, role, air: isAirborneType(type), model: modelKindOf(u.kind, type, role, u.unit),
       born: u.born, end: u.end, death: u.death, track, carried: u.carried ?? [], breaks, status: u.status, options: u.options,
       ...(u.radar?.length ? { radar: u.radar } : {}),
+      ...(u.ammunition && { ammunition: u.ammunition }),
     } satisfies SceneUnit;
   });
   const missiles = file.missiles

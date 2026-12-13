@@ -67,10 +67,13 @@ onLocaleChange(updateShowcaseLink);
 
 const { useColors, isRed } = mountLegendEditor(viewer, ac7Theme, sync, $("palette-slot"));
 const rangeOverlay = mountAc7RangeOverlay(viewer, $("ac7-range-labels"), isRed);
-const hud = mountAc7Hud(viewer, isRed, () => rangeOverlay.refresh());
 const dossier = mountAc7Dossier(viewer, () => {
   hud.refresh();
   viewer.stage.invalidate();
+});
+const hud = mountAc7Hud(viewer, isRed, () => {
+  rangeOverlay.refresh();
+  dossier.syncStock();
 });
 onLocaleChange(() => {
   hud.syncLabels();

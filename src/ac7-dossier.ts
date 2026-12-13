@@ -3,9 +3,10 @@
 import { getLocale, t } from "./i18n";
 import { getCachedUnitArsenal, loadUnitArsenal } from "./arsenal/loader";
 import { resolveUnitLoadout } from "./arsenal/resolver";
+import { ammunitionStock } from "./arsenal/stock";
 import type { ResolvedAmmo, ResolvedUnitLoadout, ResolvedWeapon, TargetCapabilities, UnitArsenalFile } from "./arsenal/types";
 import type { ReplayViewer } from "./replay";
-import { radarStatusAt } from "./replay/scene";
+import { radarStatusAt, type SceneUnit } from "./replay/scene";
 
 type DossierPage = "overview" | "detail";
 
@@ -101,12 +102,33 @@ function primaryRoundOf(weapon: ResolvedWeapon): ResolvedAmmo | undefined {
   return weapon.rounds[0];
 }
 
+// 按军械表 Type 分组。每一项包含该组的最大编号和原创单色图标。
+const stockGlyphs: [number, string][] = [
+  [6, "M1 8h7l3-2h9v1h4v1h7v2H17l-1 4h-4l1-4H9l-2 2H2z M12 4h6v1h-6z"],
+  [40, "M1 7h6l2-2h11v2h9v1h3v2H19v2h-5v-2H9l-2 3H2z M12 2h6v2h-6z"],
+  [61, "M1 6h5V4h11v1h9v5H15l-2 4H9l1-4H6L1 12z M23 2h2v2h-2z"],
+  [64, "M2 7h4V5h17l7 3-7 3H6V9H2z M10 12h4l-1 3H9z"],
+  [89, "M1 3l7 3h9l-3-5h4l5 5h4l5 2-5 2h-4l-5 5h-4l3-5H8l-7 3 2-5z"],
+  [116, "M2 10h5l3-4h7l2 1h12v2H19v2h-5l3 4h-3l-3-3-3 3H5l3-4H2z"],
+  [162, "M1 4l7 2h4l3-2h9l6 2 2 2-2 2-6 2h-9l-3-2H8l-7 2z"],
+];
+
+function stockIcon(type: number) {
+  const icon = el("span", "stock-icon");
+  icon.setAttribute("aria-hidden", "true");
+  const path = stockGlyphs.find(([max]) => type <= max)?.[1] ?? "M4 4h24v8H4z";
+  icon.innerHTML = `<svg viewBox="0 0 32 16" fill="currentColor"><path d="${path}"/></svg>`;
+  return icon;
+}
+
 export function mountAc7Dossier(viewer: ReplayViewer, onLayoutChange: () => void) {
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
   const rightIntel = $("right-intel");
   const modsWrap = $("unit-mods");
   const modsList = $("unit-mods-list");
+  const stock = $("unit-stock");
+  const stockGrid = $("unit-stock-grid");
   const toggleBtn = $<HTMLButtonElement>("unit-dossier-toggle");
   const dossierPane = $("unit-dossier");
   const tabOverview = $<HTMLButtonElement>("dossier-tab-overview");
@@ -115,13 +137,55 @@ export function mountAc7Dossier(viewer: ReplayViewer, onLayoutChange: () => void
   const pageOverviewEl = $("dossier-page-overview");
   const pageDetailEl = $("dossier-page-detail");
 
-  let lastSelectedId: number | null = null;
+  let lastUnit: SceneUnit | undefined;
+  let stockCells: Array<{ value: HTMLElement; at: (time: number) => number | null }> = [];
   let dossierOpen = false;
   let activePage: DossierPage = "overview";
   let selectedWeaponIdx = 0;
   let lastRenderKey = "";
   let currentLoadout: ResolvedUnitLoadout | null = null;
   let requestSeq = 0;
+
+  function syncStock() {
+    for (const { value, at } of stockCells) {
+      const current = at(viewer.time);
+      const text = current === null ? "—" : String(current);
+      if (value.textContent !== text) {
+        value.textContent = text;
+        value.classList.toggle("empty", current === 0);
+      }
+    }
+  }
+
+  function renderStock(loadout: ResolvedUnitLoadout | null) {
+    stockCells = [];
+    stockGrid.replaceChildren();
+    stock.hidden = true;
+    const scene = viewer.scene;
+    if (!scene || !lastUnit || !loadout?.weapons.length) return;
+    const rows = ammunitionStock(scene, lastUnit, loadout.weapons);
+    const estimated = rows.some(row => row.estimated);
+    $("unit-stock-title").textContent = t("弹药余量");
+    $("unit-stock-key").textContent = estimated ? t("≈ 估算") : t("剩余 / 初始");
+    const note = estimated ? t("旧回放仅记录发射事件，估算未计入补给和减员。") : "";
+    stock.title = note;
+    for (const row of rows) {
+      const { weapon, capacity, shared } = row;
+      const cell = el("div", "stock-cell");
+      const name = el("strong", "stock-name", weapon.name || `#${weapon.id}`);
+      const amount = el("span", "stock-amount");
+      const value = el("b");
+      if (row.estimated) amount.append("≈");
+      amount.append(value, el("small", "", ` / ${capacity || "—"}`));
+      if (shared) amount.append(el("small", "stock-shared", t("共享库存")));
+      cell.title = [name.textContent, ...weapon.rounds.map(r => r.name), note].filter(Boolean).join("\n");
+      cell.append(stockIcon(weapon.type), name, amount);
+      stockGrid.append(cell);
+      stockCells.push({ value, at: row.at });
+    }
+    stock.hidden = false;
+    syncStock();
+  }
 
   function applyVisibility() {
     rightIntel.dataset.dossier = dossierOpen ? "open" : "closed";
@@ -439,6 +503,7 @@ export function mountAc7Dossier(viewer: ReplayViewer, onLayoutChange: () => void
     const locale = getLocale();
     currentLoadout = file ? resolveUnitLoadout(file, optionIds, locale) : null;
     renderCustomizations(currentLoadout, false);
+    renderStock(currentLoadout);
     toggleBtn.disabled = !currentLoadout;
 
     if (dossierOpen && currentLoadout) {
@@ -454,8 +519,10 @@ export function mountAc7Dossier(viewer: ReplayViewer, onLayoutChange: () => void
     const selectedId = viewer.selected;
     const sceneUnit = selectedId === null ? undefined : viewer.scene?.byId.get(selectedId);
 
-    if (selectedId !== lastSelectedId) {
-      lastSelectedId = selectedId;
+    if (sceneUnit !== lastUnit) {
+      lastUnit = sceneUnit;
+      requestSeq++;
+      renderStock(null);
       // 切换或取消选中单位时严格收起具体数值面板，默认只展示改装信息
       dossierOpen = false;
       activePage = "overview";
@@ -480,6 +547,7 @@ export function mountAc7Dossier(viewer: ReplayViewer, onLayoutChange: () => void
     const optKey = (sceneUnit.options ?? []).join(",");
     const renderKey = `${sceneUnit.id}|${sceneUnit.unit}|${optKey}|${locale}|${radarOn}|${dossierOpen}`;
     if (renderKey === lastRenderKey) {
+      syncStock();
       applyVisibility();
       return;
     }
@@ -492,7 +560,7 @@ export function mountAc7Dossier(viewer: ReplayViewer, onLayoutChange: () => void
     }
 
     // 首次命中该型号：惰性请求本地静态分片 JSON
-    lastRenderKey = "";
+    lastRenderKey = renderKey;
     renderCustomizations(null, true);
     toggleBtn.disabled = true;
     applyVisibility();
@@ -533,6 +601,7 @@ export function mountAc7Dossier(viewer: ReplayViewer, onLayoutChange: () => void
   applyVisibility();
   return {
     sync,
+    syncStock,
     isOpen: () => dossierOpen,
     syncLabels() {
       lastRenderKey = "";

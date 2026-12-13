@@ -58,14 +58,15 @@ function critical(id: number, json: string) {
 }
 
 /** 弹药与目标包两层：{3: {1: {3: 弹药, 6: 目标, 5: 目标点}}}。 */
-function shotMessage(ammo: number, target: number | null, point: Xyz | null) {
+function shotMessage(ammo: number, target: number | null, point: Xyz | null, remaining = 0) {
   const shot = new Bytes().int(3, ammo);
+  if (remaining) shot.int(9, remaining);
   if (target !== null) shot.int(6, target);
   if (point) shot.bytes(5, new Bytes().float(1, point[0]).float(2, point[1]).float(3, point[2]).data);
   return new Bytes().bytes(1, shot.data).data;
 }
 
-const missile = (ammo: number, source: number, target: number) => new Bytes().bytes(3, shotMessage(ammo, target, null)).int(4, source).data;
+const missile = (ammo: number, source: number, target: number) => new Bytes().bytes(3, shotMessage(ammo, target, null, 3)).int(4, source).data;
 
 function moves(entries: [number, Xyz][]) {
   const b = new Bytes().varint(1).varint(1).varint(entries.length);
@@ -83,7 +84,7 @@ const remove = (net: number, reason?: number[]) => {
 };
 
 function fire(shooter: number, ammo: number, target: number | null, point: Xyz | null) {
-  const envelope = new Bytes().int(1, 101).bytes(3, shotMessage(ammo, target, point)).data;
+  const envelope = new Bytes().int(1, 101).bytes(3, shotMessage(ammo, target, point, target === null ? 0 : 7)).data;
   return sized([0x02, 0x64], new Bytes().varint(zigzag(shooter)).varint(7).varint(envelope.length + 1).raw(envelope).data);
 }
 
@@ -123,6 +124,11 @@ export function stream(supplyReason?: number[]) {
   record(ms(52), remove(40));
   record(ms(53), fire(30, 1, 20, null));
   record(ms(54), fire(30, 4, null, [600, 0, 250]));
+  const stock = new Bytes().int(1, 30)
+    .bytes(2, new Bytes().int(1, 1).int(2, 9).data)
+    .bytes(2, new Bytes().int(1, 4).int(2, 2).data);
+  const update = new Bytes().bytes(1, stock.data).data;
+  record(ms(55), sized([0xd1, 0], new Bytes().raw([1, 0, 1, 181]).varint(update.length).raw(update).data));
   // 未知射手和未知弹药的开火不进场景
   record(ms(55), fire(77, 1, 20, null));
   record(ms(55), fire(30, 999_999, 20, null));

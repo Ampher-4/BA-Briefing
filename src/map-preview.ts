@@ -62,7 +62,7 @@ export function mountMapPreview(dialog: HTMLDialogElement, theme: ReplayTheme, p
   function display(next: ReplayMap) {
     map = next;
     stage.scene.add(next.terrain.root);
-    cartography = buildAc7Cartography(next.terrain.bounds, next.terrain.height);
+    cartography = buildAc7Cartography(next.terrain.bounds, next.terrain.height, next.entry.scene);
     stage.scene.add(cartography.group);
     const objectives = next.info.objectives.filter(o => o.outline.length >= 3);
     zones.build(objectives.map(o => ({ id: o.uid, name: o.name, outline: o.outline })), next.terrain.height);

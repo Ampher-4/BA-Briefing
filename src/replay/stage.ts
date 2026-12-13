@@ -125,8 +125,14 @@ export class ReplayStage {
 
   setProjection(projection: Projection) {
     this.projection = projection;
+    this.post?.resetHistory();
     this.updateCamera();
     this.invalidate();
+  }
+
+  /** 清空后期时域滤波历史（切换对局、大幅跳转时间轴或重置镜头时调用）。 */
+  resetPostHistory() {
+    this.post?.resetHistory();
   }
 
   setDepthOfField(strength: number) {
@@ -181,6 +187,7 @@ export class ReplayStage {
   /** 导出按视频时间戳绘制，锁住取景尺寸，避免交互帧插入。 */
   beginCapture(view: VideoSize, output: VideoSize) {
     this.captureSize = view;
+    this.post?.resetHistory();
     cancelAnimationFrame(this.pending);
     this.pending = 0;
     // 相机与标记保留逻辑视口，仅提高或降低场景的实际渲染密度。
@@ -189,6 +196,7 @@ export class ReplayStage {
 
   endCapture() {
     this.captureSize = null;
+    this.post?.resetHistory();
     this.resize();
   }
 
@@ -234,6 +242,7 @@ export class ReplayStage {
       this.span = Math.max(this.span, 2 * half);
     }
     this.maxSpan = Math.max(this.maxSpan, this.span);
+    this.post?.resetHistory();
     this.invalidate();
   }
 

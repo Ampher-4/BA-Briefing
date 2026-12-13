@@ -20,6 +20,7 @@ import {
 } from "three";
 
 import type { Bounds } from "./terrain";
+import { buildAtlas } from "./ac7-atlas";
 
 export interface GridSpec {
   cols: number;
@@ -372,7 +373,7 @@ export interface Ac7Cartography {
   dispose(): void;
 }
 
-export function buildAc7Cartography(bounds: Bounds, heightAt: (x: number, z: number) => number): Ac7Cartography {
+export function buildAc7Cartography(bounds: Bounds, heightAt: (x: number, z: number) => number, name = ""): Ac7Cartography {
   const group = new Group();
   group.name = "Ac7Cartography";
   const spec = computeGridSpec(bounds);
@@ -382,6 +383,10 @@ export function buildAc7Cartography(bounds: Bounds, heightAt: (x: number, z: num
 
   // 1. 延伸光学玻璃桌底板
   const substrateMat = buildOpticalSubstrate(group, spec, contours.minY - 8);
+  if (name) {
+    const atlas = buildAtlas(spec, contours.minY - 8, name, contours.maxY - contours.minY);
+    if (atlas) group.add(atlas);
+  }
 
   // 2. 贴地 10 格精密战术网格
   const yAt = (x: number, z: number) => heightAt(x, z) + 0.9;

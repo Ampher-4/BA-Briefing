@@ -78,6 +78,7 @@ interface Entity {
   status?: UnitStatusTrack;
   options?: number[];
   radar?: [number, number][];
+  ammunition?: Record<number, [number, number][]>;
   missile?: { ammo: number | null; source: number | null; target: number | null };
   stock?: SupplyStock;
   awaitingLanding?: boolean;
@@ -88,8 +89,31 @@ const roundTo = (v: number, scale: number) => (Math.sign(v) * Math.round(Math.ab
 const r2 = (v: number) => roundTo(v, 100);
 const r1 = (v: number) => roundTo(v, 10);
 
-/** D1 同步批次里的单位命令。未知属性按长度跳过，损坏的批次不影响后续消息。 */
-function readRadarFrame(payload: Uint8Array, ms: number, entities: Map<number, Entity>) {
+function recordAmmo(entity: Entity | undefined, ms: number, ammo: number | null, remaining: number) {
+  if (entity?.unit === undefined || ammo === null || !ammoTable.has(ammo) || !Number.isSafeInteger(remaining)) return;
+  const tracks = entity.ammunition ??= {};
+  const samples = tracks[ammo] ??= [];
+  if (samples.at(-1)?.[0] === ms) samples.pop();
+  if (samples.at(-1)?.[1] !== remaining) samples.push([ms, remaining]);
+}
+
+// D1 属性 181 是全局补给批次。每条记录自带单位编号，字段 2 会重复出现。
+function readAmmoUpdates(blob: Uint8Array, ms: number, entities: Map<number, Entity>) {
+  for (const [key, raw] of Fields.parse(blob).entries()) {
+    if (key !== 1 || !(raw instanceof Uint8Array)) continue;
+    const item = Fields.parse(raw);
+    const id = item.int(1);
+    if (id === null) continue;
+    for (const [field, pair] of item.entries()) {
+      if (field !== 2 || !(pair instanceof Uint8Array)) continue;
+      const update = Fields.parse(pair);
+      recordAmmo(entities.get(id), ms, update.int(1), update.int(2) ?? 0);
+    }
+  }
+}
+
+/** D1 同步批次。未知属性按长度跳过，损坏的批次不影响后续消息。 */
+function readSyncFrame(payload: Uint8Array, ms: number, entities: Map<number, Entity>) {
   try {
     const packet = sizedPacket(payload, 2);
     const count = packet.varint();
@@ -99,6 +123,11 @@ function readRadarFrame(payload: Uint8Array, ms: number, entities: Map<number, E
         const prop = packet.byte();
         if (prop === 0xff) packet.take(2);
         const blob = packet.blob();
+        if (prop === 181) {
+          try { readAmmoUpdates(blob, ms, entities); }
+          catch (error) { if (!(error instanceof WireError)) throw error; }
+          continue;
+        }
         if (prop !== 0x0a || blob.length < 2) continue;
         const entity = entities.get(id);
         if (entity?.unit === undefined) continue;
@@ -175,11 +204,13 @@ export function buildScene(model: ReplayModel, metadata: ReplayMetadata, roster:
       } else {
         const shot = Fields.parse(Fields.parse(descriptor.needBytes(3)).needBytes(1));
         entity.missile = { ammo: shot.int(3), source: descriptor.int(4), target: shot.int(6) };
+        const { source, ammo } = entity.missile;
+        if (source !== null) recordAmmo(entities.get(source), ms, ammo, shot.int(9) ?? 0);
       }
       // 同一编号再次出生时替换原记录，但保持原来的先后顺序（Map 的 set 不改变已有键的位置）
       entities.set(net, entity);
     } else if (a === 0xd1 && b === 0x00) {
-      readRadarFrame(payload, ms, entities);
+      readSyncFrame(payload, ms, entities);
     } else if (a === 0xdd && b === 0x00) {
       readStatusFrame(payload, ms, id => entities.get(id));
     } else if (a === 2 && b === 5) {
@@ -227,6 +258,8 @@ export function buildScene(model: ReplayModel, metadata: ReplayMetadata, roster:
       if (envelope.int(1) === 101) {
         // WeaponShot
         const shot = Fields.parse(Fields.parse(envelope.needBytes(3)).needBytes(1));
+        // WeaponShot 的字段 9 为事件后的库存，耗尽时省略默认值 0。
+        recordAmmo(entities.get(shooter), ms, shot.int(3), shot.int(9) ?? 0);
         shots.push({ ms, shooter, ammo: shot.needInt(3), target: shot.int(6), point: vector(shot.bytes(5)) });
       }
     } else if (a === 0x00 && b === 0x98 && payload.length === 5) {
@@ -278,6 +311,12 @@ export function buildScene(model: ReplayModel, metadata: ReplayMetadata, roster:
       const row = unitTable.get(e.unit);
       const variant = unitAppearance(e.unit, e.options ?? []);
       const status = e.status && alignStatus(e.status, seconds);
+      if (e.ammunition) {
+        for (const samples of Object.values(e.ammunition)) {
+          for (const sample of samples) sample[0] = roundTo(seconds(sample[0]), 1000);
+          samples.sort((a, b) => a[0] - b[0]);
+        }
+      }
       units.push({
         id: e.id, player: e.player, unit: e.unit,
         kind: unitClass(row?.category ?? null, row?.role ?? null),
@@ -288,6 +327,7 @@ export function buildScene(model: ReplayModel, metadata: ReplayMetadata, roster:
         type: row?.type ?? null, role: row?.role ?? null,
         born, end, death: deathOf.get(e.id) ?? null, track: [], carried: [],
         ...(status && { status }),
+        ammunition: e.ammunition ?? {},
         ...(e.radar?.length ? { radar: e.radar.flatMap(([ms, active]) => [roundTo(seconds(ms), 1000), active]) } : {}),
         ...(e.options?.length ? { options: e.options } : {}),
         samples, slots: row?.slots ?? 0,

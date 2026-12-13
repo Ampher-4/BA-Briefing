@@ -164,6 +164,8 @@ export function resolveUnitLoadout(
   const abilitySlots = new Map<number, number>();
   let hasTurretOverride = false;
   const turretOverrides = new Map<number, number>();
+  const attachedOverrides = new Map<number, number>();
+  const turretById = new Map<number, RawTurret>(graph.turrets.map(t => [t.Id, t]));
 
   for (const opt of chosenOptions) {
     const ov = opt.overrides;
@@ -188,7 +190,10 @@ export function resolveUnitLoadout(
       if (turMatch) {
         hasTurretOverride = true;
         const idx = Number(turMatch[1]);
-        turretOverrides.set(idx, typeof val === "number" ? val : 0);
+        const id = typeof val === "number" ? val : 0;
+        // 附加槽位的父索引 0 与主槽位的 null 不同。两组改装可以同时写入 Turret0Id。
+        const overrides = turretById.get(id)?.ParentTurretId === 0 ? attachedOverrides : turretOverrides;
+        overrides.set(idx, id);
       }
     }
   }
@@ -286,7 +291,6 @@ export function resolveUnitLoadout(
   }
 
   // 武器收集：先处理炮塔（含子炮塔递归），再处理步兵班组
-  const turretById = new Map<number, RawTurret>(graph.turrets.map(t => [t.Id, t]));
   const childTurretsByParent = new Map<number, RawTurret[]>();
   for (const t of graph.turrets) {
     if (t.ParentTurretId != null && t.ParentTurretId > 0) {
@@ -336,6 +340,7 @@ export function resolveUnitLoadout(
   for (const [, tid] of [...turretSlots.entries()].sort((a, b) => a[0] - b[0])) {
     if (tid > 0) collectTurretTree(tid);
   }
+  for (const tid of attachedOverrides.values()) collectTurretTree(tid);
 
   const weaponCounts = new Map<number, number>();
   const weaponOrder: number[] = [];

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { Color, HalfFloatType, PerspectiveCamera, Scene, Vector3, type WebGLRenderer, type WebGLRenderTarget } from "three";
+import { Color, HalfFloatType, OrthographicCamera, PerspectiveCamera, Scene, Vector3, type WebGLRenderer, type WebGLRenderTarget } from "three";
 import { describe, expect, it } from "vitest";
 
 import { compute45LeaderPoints } from "../src/ac7-ui";
@@ -275,6 +275,92 @@ describe("AC7 post-processing render target & MSAA resolve discipline", () => {
     }
 
     pipeline.setSize(800, 600, 2);
+    pipeline.dispose();
+  });
+
+  it("stabilizes Bloom temporally across smooth camera motion and resets cleanly on cuts, resize, or projection switch", () => {
+    let currentTarget: WebGLRenderTarget | null = null;
+    const clearColor = new Color(0x02060e);
+    let clearAlpha = 1;
+    const mockRenderer = {
+      autoClear: true,
+      autoClearColor: true,
+      autoClearDepth: true,
+      autoClearStencil: true,
+      outputColorSpace: "srgb",
+      toneMapping: 0,
+      toneMappingExposure: 1,
+      getRenderTarget: () => currentTarget,
+      setRenderTarget: (rt: WebGLRenderTarget | null) => { currentTarget = rt; },
+      getClearColor: (target: Color) => target.copy(clearColor),
+      setClearColor: (color: Color | number, alpha?: number) => {
+        if (typeof color === "number") clearColor.setHex(color);
+        else clearColor.copy(color);
+        if (alpha !== undefined) clearAlpha = alpha;
+      },
+      getClearAlpha: () => clearAlpha,
+      setClearAlpha: (alpha: number) => { clearAlpha = alpha; },
+      clear: () => {},
+      clearDepth: () => {},
+      render: () => {},
+    } as unknown as WebGLRenderer;
+
+    const scene = new Scene();
+    const persp = new PerspectiveCamera(42, 16 / 9, 2, 40000);
+    persp.position.set(0, 600, 800);
+    persp.lookAt(0, 0, 0);
+    const ortho = new OrthographicCamera(-800, 800, 450, -450, 1, 40000);
+    ortho.position.set(0, 600, 800);
+    ortho.lookAt(0, 0, 0);
+
+    const pipeline = new Ac7PostPipeline(mockRenderer, scene, persp, 1280, 720, 1);
+    const focus = new Vector3(0, 0, 0);
+
+    // First frame initializes history without blending garbage.
+    expect(pipeline.hasBloomHistory).toBe(false);
+    pipeline.render(persp, focus, 1000);
+    expect(pipeline.hasBloomHistory).toBe(true);
+    expect(pipeline.lastBloomBlendAlpha).toBe(1);
+
+    // Smooth camera pan engages temporal blending (< 0.5).
+    focus.set(15, 0, -10);
+    persp.position.set(15, 600, 790);
+    persp.lookAt(focus);
+    pipeline.render(persp, focus, 1000);
+    expect(pipeline.lastBloomBlendAlpha).toBeGreaterThan(0);
+    expect(pipeline.lastBloomBlendAlpha).toBeLessThan(0.5);
+
+    // Explicit resetHistory forces clean first-frame capture.
+    pipeline.resetHistory();
+    expect(pipeline.hasBloomHistory).toBe(false);
+    pipeline.render(persp, focus, 1000);
+    expect(pipeline.lastBloomBlendAlpha).toBe(1);
+    expect(pipeline.hasBloomHistory).toBe(true);
+
+    // Switching perspective -> orthographic resets history automatically.
+    pipeline.render(ortho, focus, 1000);
+    expect(pipeline.lastBloomBlendAlpha).toBe(1);
+
+    // Large camera teleport resets history automatically.
+    pipeline.render(ortho, focus, 1000);
+    expect(pipeline.lastBloomBlendAlpha).toBeLessThan(0.5);
+    focus.set(5000, 0, -4000);
+    pipeline.render(ortho, focus, 1000);
+    expect(pipeline.lastBloomBlendAlpha).toBe(1);
+
+    // Resize invalidates history; disabling bloom also clears history.
+    pipeline.render(ortho, focus, 1000);
+    expect(pipeline.lastBloomBlendAlpha).toBeLessThan(0.5);
+    pipeline.setSize(1600, 900, 1);
+    expect(pipeline.hasBloomHistory).toBe(false);
+    pipeline.render(ortho, focus, 1000);
+    expect(pipeline.lastBloomBlendAlpha).toBe(1);
+
+    pipeline.applyTuning({
+      bloom: { ...defaultAc7PostTuning.bloom, enabled: false },
+      dof: { ...defaultAc7PostTuning.dof, enabled: false },
+    });
+    expect(pipeline.hasBloomHistory).toBe(false);
     pipeline.dispose();
   });
 });

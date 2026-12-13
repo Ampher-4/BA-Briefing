@@ -417,6 +417,7 @@ export class ReplayViewer {
     this.root.classList.add("rv-loaded");
     bindText(this.el.status, () => map ? "" : failure ? t("地图资源载入失败（{0}），改用平地显示。", failure.message) : t("没有 {0} 的地图资源，改用平地显示。", scene.map ?? t("这张地图")));
     this.applyTheme();
+    this.stage.resetPostHistory();
     this.resetOverview();
     this.onChange?.();
   }
@@ -478,7 +479,7 @@ export class ReplayViewer {
     this.terrain.setTheme(this.theme);
     this.terrain.setLampColor(this.lampHex);
     this.stage.scene.add(this.terrain.root);
-    this.cartography = buildAc7Cartography(this.terrain.bounds, this.terrain.height);
+    this.cartography = buildAc7Cartography(this.terrain.bounds, this.terrain.height, map?.entry.scene ?? scene.mapName);
     this.cartography.setLampColor(this.lampHex);
     this.stage.scene.add(this.cartography.group);
   }
@@ -875,7 +876,9 @@ export class ReplayViewer {
   seek(seconds: number) {
     if (!this.match) return;
     this.audio.stop();
-    this.t = Math.min(Math.max(seconds, 0), this.match.scene.duration);
+    const next = Math.min(Math.max(seconds, 0), this.match.scene.duration);
+    if (Math.abs(next - this.t) > 1) this.stage.resetPostHistory();
+    this.t = next;
     this.stage.invalidate();
   }
 
