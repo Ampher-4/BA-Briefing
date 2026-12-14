@@ -20,7 +20,8 @@ import {
 } from "three";
 
 import type { Bounds } from "./terrain";
-import { buildAtlas } from "./ac7-atlas";
+import { atlasSeparation, buildAtlas } from "./ac7-atlas";
+import type { ReplayStage } from "./stage";
 
 export interface GridSpec {
   cols: number;
@@ -205,7 +206,7 @@ function addLineSegments(
 }
 
 function buildOpticalSubstrate(group: Group, spec: GridSpec, baseY: number) {
-  const extent = spec.maxSpan * 7.2;
+  const extent = spec.maxSpan * 24;
   const geo = new PlaneGeometry(extent, extent).rotateX(-Math.PI / 2);
   const mat = new ShaderMaterial({
     transparent: false,
@@ -214,6 +215,7 @@ function buildOpticalSubstrate(group: Group, spec: GridSpec, baseY: number) {
       uCenter: { value: [spec.centerX, spec.centerZ] },
       uScale: { value: spec.unitScale },
       uLampTint: { value: new Color(0x2d8cff) },
+      uTime: { value: 0 },
     },
     vertexShader: /* glsl */ `
       varying vec3 vWorld;
@@ -226,26 +228,40 @@ function buildOpticalSubstrate(group: Group, spec: GridSpec, baseY: number) {
       uniform vec2 uCenter;
       uniform float uScale;
       uniform vec3 uLampTint;
+      uniform float uTime;
       varying vec3 vWorld;
       void main() {
         vec2 p = (vWorld.xz - uCenter) / max(uScale, 1.0);
         float dist = length(p);
-        float fade = smoothstep(190.0, 48.0, dist);
+        float fade = 1.0 - smoothstep(385.0, 955.0, dist);
 
         vec2 majorCell = abs(fract(p / 10.0 + 0.5) - 0.5) * 10.0;
         vec2 fw = max(fwidth(p), vec2(0.02));
-        float majorLine = 1.0 - smoothstep(0.0, max(fw.x, fw.y) * 1.15, min(majorCell.x, majorCell.y));
-
-        vec2 dotCell = abs(fract(p / 2.5 + 0.5) - 0.5) * 2.5;
-        float microDot = 1.0 - smoothstep(0.05, 0.14 + max(fw.x, fw.y) * 0.65, length(dotCell));
-        float onMajorAxis = 1.0 - smoothstep(0.08, 0.25, min(majorCell.x, majorCell.y));
+        vec2 pixel = majorCell / fw;
+        float majorLine = 1. - smoothstep(.0, .85, min(pixel.x, pixel.y));
+        float crosshair = (1. - smoothstep(.0, .95, min(pixel.x, pixel.y))) *
+                          (1. - smoothstep(.27, .42, max(majorCell.x, majorCell.y)));
+        float aa = max(fw.x, fw.y);
+        // 经纬线之间的成对光点随距离合并，保留主刻度，抑制斜视时的摩尔纹。
+        vec2 cell = abs(fract(p / 2.5) - .5) * 2.5;
+        vec2 pair = vec2(cell.x, abs(cell.y - .14));
+        float dots = 1. - smoothstep(.0, .058 + .69 * aa, length(pair));
+        float meridian = 1. - smoothstep(.0, .65 * fw.x, 1.25 - cell.x);
+        float detail = 1. - smoothstep(.35, .95, aa);
+        float scan = pow(.5 + .5 * cos(p.y * .117 - uTime * .68), 42.);
+        float ruler = 1. - smoothstep(.0, fw.y * .95, abs(mod(p.y + 30., 60.) - 30.));
+        float dash = 1. - smoothstep(.6, .82, abs(mod(p.x + 1.25, 2.5) - 1.25));
+        float ticks = (1. - smoothstep(.0, .72 * fw.x, 1.25 - cell.x)) *
+                      (1. - smoothstep(.5, .55 + aa, abs(mod(p.y + 30., 60.) - 30.)));
 
         float sideWash = smoothstep(42.0, 120.0, abs(p.x)) * exp(-abs(p.y - 20.0) * 0.022) * fade;
         float tableSheen = exp(-dist * 0.018) * 0.006;
 
-        vec3 col = vec3(0.0005, 0.0014, 0.0038);
-        col += majorLine * fade * vec3(0.0055, 0.014, 0.028);
-        col += microDot * onMajorAxis * fade * vec3(0.016, 0.042, 0.078);
+        vec3 col = vec3(.0016, .0034, .008);
+        col += (majorLine * .08 + crosshair * .93 + ruler * dash * .7 + ticks * detail * .32)
+             * fade * vec3(.115, .164, .213);
+        col += (dots * (.51 + .46 * scan) + meridian * .057) * detail * fade * vec3(.15, .21, .26);
+        col += vec3(.0014, .003, .006) * scan * fade;
         col += uLampTint * (sideWash * 0.016 + tableSheen);
 
         gl_FragColor = vec4(col, 1.0);
@@ -369,6 +385,8 @@ function buildRulerLabels(group: Group, bounds: Bounds, spec: GridSpec, frameY: 
 
 export interface Ac7Cartography {
   group: Group;
+  setAtlas(enabled: boolean): void;
+  update(seconds: number, stage: ReplayStage): boolean;
   setLampColor(hex: number): void;
   dispose(): void;
 }
@@ -382,10 +400,18 @@ export function buildAc7Cartography(bounds: Bounds, heightAt: (x: number, z: num
   const frameY = contours.minY + 0.6;
 
   // 1. 延伸光学玻璃桌底板
-  const substrateMat = buildOpticalSubstrate(group, spec, contours.minY - 8);
-  if (name) {
-    const atlas = buildAtlas(spec, contours.minY - 8, name, contours.maxY - contours.minY);
-    if (atlas) group.add(atlas);
+  const baseY = contours.minY - 8;
+  const substrateMat = buildOpticalSubstrate(group, spec, baseY - (atlasSeparation + .25) * s);
+  let atlas: ReturnType<typeof buildAtlas> = null;
+  function setAtlas(enabled: boolean) {
+    if (enabled && name && !atlas) {
+      atlas = buildAtlas(spec, baseY, name, contours.maxY - contours.minY);
+      if (atlas) group.add(atlas.group);
+    } else if (!enabled && atlas) {
+      atlas.dispose();
+      atlas = null;
+      substrateMat.uniforms.uTime.value = 0;
+    }
   }
 
   // 2. 贴地 10 格精密战术网格
@@ -579,10 +605,17 @@ export function buildAc7Cartography(bounds: Bounds, heightAt: (x: number, z: num
 
   return {
     group,
+    setAtlas,
+    update(seconds, stage) {
+      if (!atlas) return false;
+      substrateMat.uniforms.uTime.value = seconds;
+      return atlas.update(seconds, stage.camera, stage.focus, stage.span);
+    },
     setLampColor(hex: number) {
       substrateMat.uniforms.uLampTint.value.setHex(hex);
     },
     dispose() {
+      setAtlas(false);
       group.traverse(obj => {
         if (obj instanceof Mesh || obj instanceof Line || obj instanceof Points) {
           obj.geometry.dispose();

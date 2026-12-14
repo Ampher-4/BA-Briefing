@@ -166,7 +166,7 @@ async function openMapPreview() {
   try {
     const { mountMapPreview } = await import("./map-preview");
     if (mapDialog.open && !session.signal.aborted) {
-      mountMapPreview(mapDialog, ac7Theme, preferred, session.signal, mapPreviewUrl);
+      mountMapPreview(mapDialog, ac7Theme, preferred, session.signal, mapPreviewUrl, viewer.layers.atlas);
     }
   } catch {
     if (!session.signal.aborted) bindText($("map-status"), () => t("地图预览初始化失败，请关闭后重试。"));

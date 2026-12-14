@@ -50,6 +50,8 @@ export class ReplayStage {
   /** 渲染后调用：屏幕标签、统计。 */
   afterFrame: (() => void) | null = null;
   private pending = 0;
+  private ambientTimer = 0;
+  private readonly resumeFrame = () => { if (!document.hidden) this.invalidate(); };
   private animating = false;
   private observer: ResizeObserver;
   private readonly groundRay = new Raycaster();
@@ -71,12 +73,17 @@ export class ReplayStage {
     host.append(this.renderer.domElement);
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(host);
+    document.addEventListener("visibilitychange", this.resumeFrame);
     this.resize();
   }
 
   get width() { return this.captureSize?.width ?? (this.host.clientWidth || 1); }
   get height() { return this.captureSize?.height ?? (this.host.clientHeight || 1); }
   get worldPerPixel() { return this.span / this.height; }
+
+  setMapExtent(bounds: Bounds) {
+    this.maxSpan = Math.max(20000, 3.2 * Math.max(bounds.xmax - bounds.xmin, bounds.zmax - bounds.zmin));
+  }
 
   /** 独立视图可读取此刻的镜头；焦点使用副本。 */
   viewSnapshot() {
@@ -159,6 +166,15 @@ export class ReplayStage {
   invalidate() {
     if (this.pending || this.captureSize) return;
     this.pending = requestAnimationFrame(now => this.frame(now));
+  }
+
+  /** 暂停时仅为可见的动态底图或闪烁标记限频重绘。 */
+  requestAmbientFrame() {
+    if (this.animating || this.ambientTimer || this.captureSize || document.hidden) return;
+    this.ambientTimer = window.setTimeout(() => {
+      this.ambientTimer = 0;
+      this.invalidate();
+    }, 66);
   }
 
   /** 播放时连续绘制。 */
@@ -290,6 +306,8 @@ export class ReplayStage {
   }
 
   dispose() {
+    document.removeEventListener("visibilitychange", this.resumeFrame);
+    window.clearTimeout(this.ambientTimer);
     if (this.pending) cancelAnimationFrame(this.pending);
     this.observer.disconnect();
     this.post?.dispose();

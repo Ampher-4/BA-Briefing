@@ -143,7 +143,6 @@ export function mountAc7Hud(viewer: ReplayViewer, isRed: (role?: string) => bool
   const leaderCtx = leaderCanvas.getContext("2d");
   const reconCtx = reconCanvas.getContext("2d");
 
-  let lightingMode: LightingMode = "blue";
   const lampTuning: LampTuning = { ...DEFAULT_LAMP_TUNING };
   let currentMinimapUrl: string | null = null;
   let lastWidth = 0;
@@ -208,8 +207,8 @@ export function mountAc7Hud(viewer: ReplayViewer, isRed: (role?: string) => bool
 
   // ---------------------------------------------------------------- 灯光 & 光学后期层级调参
 
-  function applyLighting(nextMode: string = lightingMode) {
-    lightingMode = (nextMode in LIGHTING_HEX ? nextMode : "blue") as LightingMode;
+  function applyLighting(nextMode?: string) {
+    const lightingMode = LIGHTING_ORDER.find(mode => mode === nextMode) ?? "dual";
     document.body.dataset.lighting = lightingMode;
     for (const btn of lightingButtons) {
       btn.setAttribute("aria-pressed", String(btn.dataset.mode === lightingMode));
@@ -217,7 +216,7 @@ export function mountAc7Hud(viewer: ReplayViewer, isRed: (role?: string) => bool
     viewer.setLampColor(LIGHTING_HEX[lightingMode]);
   }
   for (const btn of lightingButtons) {
-    btn.onclick = () => applyLighting(btn.dataset.mode ?? "blue");
+    btn.onclick = () => applyLighting(btn.dataset.mode);
   }
 
   function applyLampVars() {
@@ -236,11 +235,11 @@ export function mountAc7Hud(viewer: ReplayViewer, isRed: (role?: string) => bool
     const offText = t("关");
     bloomCheck.checked = tuning.bloom.enabled;
     bloomState.textContent = tuning.bloom.enabled ? onText : offText;
-    branchBloom.dataset.disabled = String(!tuning.bloom.enabled);
+    if (branchBloom) branchBloom.dataset.disabled = String(!tuning.bloom.enabled);
 
     dofCheck.checked = tuning.dof.enabled;
     dofState.textContent = tuning.dof.enabled ? onText : offText;
-    branchDof.dataset.disabled = String(!tuning.dof.enabled);
+    if (branchDof) branchDof.dataset.disabled = String(!tuning.dof.enabled);
   }
 
   function bindRange(id: string, digits: number, onChange: (value: number) => void, suffix = "") {
@@ -259,39 +258,6 @@ export function mountAc7Hud(viewer: ReplayViewer, isRed: (role?: string) => bool
     return set;
   }
 
-  const setBloomStrength = bindRange("tune-bloom-strength", 2, v => viewer.stage.setPostTuning({ bloom: { strength: v } }));
-  const setBloomRadius = bindRange("tune-bloom-radius", 2, v => viewer.stage.setPostTuning({ bloom: { radius: v } }));
-  const setBloomThreshold = bindRange("tune-bloom-threshold", 2, v => viewer.stage.setPostTuning({ bloom: { threshold: v } }));
-  const setDofBlur = bindRange("tune-dof-blur", 1, v => viewer.stage.setPostTuning({ dof: { maxBlur: v } }));
-  const setDofRange = bindRange("tune-dof-range", 2, v => viewer.stage.setPostTuning({ dof: { focusRange: v } }));
-  const setDofOffset = bindRange("tune-dof-offset", 2, v => viewer.stage.setPostTuning({ dof: { focusOffset: v } }));
-  const setLampIntensity = bindRange("tune-lamp-intensity", 2, v => { lampTuning.intensity = v; applyLampVars(); });
-  const setLampRadius = bindRange("tune-lamp-radius", 2, v => { lampTuning.radius = v; applyLampVars(); });
-  const setLampWash = bindRange("tune-lamp-wash", 2, v => { lampTuning.wash = v; applyLampVars(); });
-  const setLampCore = bindRange("tune-lamp-core", 2, v => { lampTuning.core = v; applyLampVars(); });
-  const setLampStreak = bindRange("tune-lamp-streak", 2, v => { lampTuning.streak = v; applyLampVars(); });
-  const setLampLength = bindRange("tune-lamp-length", 2, v => { lampTuning.length = v; applyLampVars(); });
-  const setLampPosY = bindRange("tune-lamp-pos-y", 0, v => { lampTuning.posY = v; applyLampVars(); }, "%");
-
-  function syncAllOpticalControls() {
-    const tuning = viewer.stage.getPostTuning();
-    setBloomStrength(tuning.bloom.strength);
-    setBloomRadius(tuning.bloom.radius);
-    setBloomThreshold(tuning.bloom.threshold);
-    setDofBlur(tuning.dof.maxBlur);
-    setDofRange(tuning.dof.focusRange);
-    setDofOffset(tuning.dof.focusOffset);
-    setLampIntensity(lampTuning.intensity);
-    setLampRadius(lampTuning.radius);
-    setLampWash(lampTuning.wash);
-    setLampCore(lampTuning.core);
-    setLampStreak(lampTuning.streak);
-    setLampLength(lampTuning.length);
-    setLampPosY(lampTuning.posY);
-    applyLampVars();
-    syncPostControls(tuning);
-  }
-
   bloomCheck.onchange = () => {
     viewer.stage.setPostTuning({ bloom: { enabled: bloomCheck.checked } });
     syncPostControls(viewer.stage.getPostTuning());
@@ -300,15 +266,53 @@ export function mountAc7Hud(viewer: ReplayViewer, isRed: (role?: string) => bool
     viewer.stage.setPostTuning({ dof: { enabled: dofCheck.checked } });
     syncPostControls(viewer.stage.getPostTuning());
   };
-  $<HTMLButtonElement>("tune-reset").onclick = () => {
-    viewer.stage.setPostTuning({
-      bloom: { ...defaultAc7PostTuning.bloom },
-      dof: { ...defaultAc7PostTuning.dof },
-    });
-    Object.assign(lampTuning, DEFAULT_LAMP_TUNING);
-    applyLighting("blue");
+  if (import.meta.env.VITE_LOCAL_OPTICS) {
+    const setBloomStrength = bindRange("tune-bloom-strength", 2, v => viewer.stage.setPostTuning({ bloom: { strength: v } }));
+    const setBloomRadius = bindRange("tune-bloom-radius", 2, v => viewer.stage.setPostTuning({ bloom: { radius: v } }));
+    const setBloomThreshold = bindRange("tune-bloom-threshold", 2, v => viewer.stage.setPostTuning({ bloom: { threshold: v } }));
+    const setDofBlur = bindRange("tune-dof-blur", 1, v => viewer.stage.setPostTuning({ dof: { maxBlur: v } }));
+    const setDofRange = bindRange("tune-dof-range", 2, v => viewer.stage.setPostTuning({ dof: { focusRange: v } }));
+    const setDofOffset = bindRange("tune-dof-offset", 2, v => viewer.stage.setPostTuning({ dof: { focusOffset: v } }));
+    const setLampIntensity = bindRange("tune-lamp-intensity", 2, v => { lampTuning.intensity = v; applyLampVars(); });
+    const setLampRadius = bindRange("tune-lamp-radius", 2, v => { lampTuning.radius = v; applyLampVars(); });
+    const setLampWash = bindRange("tune-lamp-wash", 2, v => { lampTuning.wash = v; applyLampVars(); });
+    const setLampCore = bindRange("tune-lamp-core", 2, v => { lampTuning.core = v; applyLampVars(); });
+    const setLampStreak = bindRange("tune-lamp-streak", 2, v => { lampTuning.streak = v; applyLampVars(); });
+    const setLampLength = bindRange("tune-lamp-length", 2, v => { lampTuning.length = v; applyLampVars(); });
+    const setLampPosY = bindRange("tune-lamp-pos-y", 0, v => { lampTuning.posY = v; applyLampVars(); }, "%");
+
+    function syncAllOpticalControls() {
+      const tuning = viewer.stage.getPostTuning();
+      setBloomStrength(tuning.bloom.strength);
+      setBloomRadius(tuning.bloom.radius);
+      setBloomThreshold(tuning.bloom.threshold);
+      setDofBlur(tuning.dof.maxBlur);
+      setDofRange(tuning.dof.focusRange);
+      setDofOffset(tuning.dof.focusOffset);
+      setLampIntensity(lampTuning.intensity);
+      setLampRadius(lampTuning.radius);
+      setLampWash(lampTuning.wash);
+      setLampCore(lampTuning.core);
+      setLampStreak(lampTuning.streak);
+      setLampLength(lampTuning.length);
+      setLampPosY(lampTuning.posY);
+      applyLampVars();
+      syncPostControls(tuning);
+    }
+
+    $<HTMLButtonElement>("tune-reset").onclick = () => {
+      viewer.stage.setPostTuning({
+        bloom: { ...defaultAc7PostTuning.bloom },
+        dof: { ...defaultAc7PostTuning.dof },
+      });
+      Object.assign(lampTuning, DEFAULT_LAMP_TUNING);
+      applyLighting();
+      syncAllOpticalControls();
+    };
     syncAllOpticalControls();
-  };
+  } else {
+    syncPostControls(viewer.stage.getPostTuning());
+  }
 
   // ---------------------------------------------------------------- 小地图交互跳转
 
@@ -877,7 +881,6 @@ export function mountAc7Hud(viewer: ReplayViewer, isRed: (role?: string) => bool
 
   viewer.onFrameRender = refresh;
   applyLighting();
-  syncAllOpticalControls();
   syncFullscreenLabel();
   refresh();
 

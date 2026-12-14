@@ -17,7 +17,7 @@ const pose = z.strictObject({ focus: point, yaw: number, tilt: number, span: num
   projection: z.enum(["perspective", "orthographic"]), followId: id.nullable(), offset: point });
 const flag = z.boolean();
 const layers = z.strictObject({ pads: flag, supplies: flag, trails: flag, shots: flag, bullets: flag, cover: flag,
-  garrison: flag, focus: flag, captions: flag, unitLabels: flag, autoHideLabels: flag });
+  garrison: flag, focus: flag, captions: flag, unitLabels: flag, autoHideLabels: flag, atlas: flag });
 const color = z.string().regex(/^#[0-9a-f]{6}$/i);
 const style = z.strictObject({ id, color, label: z.string(), role: z.enum(["self", "ally", "enemy", "neutral"]) });
 const appearance = z.strictObject({ themeId: z.string(), observer: id.nullable(), selected: id.nullable(),
@@ -26,7 +26,8 @@ const appearance = z.strictObject({ themeId: z.string(), observer: id.nullable()
   labelOpacity: number.min(0).max(1), captionSize: number.min(0).max(100), captionOpacity: number.min(0).max(100) });
 const settings = { name: z.string().trim().min(1).max(160), inSec: sec, outSec: sec, speed: number.positive(), camera, output: size };
 const draft = z.strictObject({ ...settings, layers: layers.partial().optional() });
-export const recipeSchema = z.strictObject({ ...settings, version: z.literal(1), fingerprint: token, layers, pose, appearance });
+export const recipeSchema = z.strictObject({ ...settings, version: z.literal(1), fingerprint: token,
+  layers: layers.extend({ atlas: flag.default(false) }), pose, appearance });
 export type Draft = z.infer<typeof draft>;
 export type Recipe = z.infer<typeof recipeSchema>;
 export type Output = z.infer<typeof size>;

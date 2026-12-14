@@ -58,7 +58,7 @@ export interface ViewerPalette {
   stylesFor(players: ReplayScene["players"]): Map<number, PlayerStyle>;
 }
 
-export type ViewerLayers = MatchOptions & { pads: boolean; supplies: boolean; focus: boolean; captions: boolean; unitLabels: boolean; autoHideLabels: boolean };
+export type ViewerLayers = MatchOptions & { pads: boolean; supplies: boolean; focus: boolean; captions: boolean; unitLabels: boolean; autoHideLabels: boolean; atlas: boolean };
 export type ViewName = "local" | "wide" | "top";
 
 export interface UnitCard {
@@ -116,7 +116,10 @@ function percentOption(label: string, initial: number, onInput: (fraction: numbe
 export class ReplayViewer {
   readonly root: HTMLDivElement;
   readonly stage: ReplayStage;
-  readonly layers: ViewerLayers = { pads: true, supplies: true, trails: true, shots: true, bullets: true, cover: true, garrison: true, focus: true, captions: true, unitLabels: false, autoHideLabels: false };
+  readonly layers: ViewerLayers = {
+    pads: true, supplies: true, trails: true, shots: true, bullets: true, cover: true,
+    garrison: true, focus: true, captions: true, unitLabels: true, autoHideLabels: true, atlas: false,
+  };
   /** 观察者、选中单位或载入的对局变化时调用。 */
   onChange: (() => void) | null = null;
   /** 每帧渲染完毕后调用，供外部 AC7 小地图与 45° 引线画布实时同步。 */
@@ -156,7 +159,6 @@ export class ReplayViewer {
   private pointer: { x: number; y: number } | null = null;
   private follow: UnitFollow | null = null;
   private zoneTags: HTMLSpanElement[] = [];
-  private flickerTimer = 0;
   private loadToken = 0;
   private disposers: (() => void)[] = [];
   private layerInputs = new Map<keyof ViewerLayers, HTMLInputElement>();
@@ -266,6 +268,7 @@ export class ReplayViewer {
     timelineResize.observe(pins);
     this.disposers.push(() => timelineResize.disconnect());
     this.stage = new ReplayStage(stageHost, this.theme);
+    this.badges.autoHide = this.layers.autoHideLabels;
     this.mountOptions();
     const ratio = this.stage.pixelRatio;
     this.units = new UnitLayer(this.stage.scene, this.theme, ratio);
@@ -476,10 +479,12 @@ export class ReplayViewer {
     this.terrain?.dispose();
     this.map = map;
     this.terrain = map?.terrain ?? flatTerrain(this.units.light, this.theme, scene);
+    this.stage.setMapExtent(this.terrain.bounds);
     this.terrain.setTheme(this.theme);
     this.terrain.setLampColor(this.lampHex);
     this.stage.scene.add(this.terrain.root);
     this.cartography = buildAc7Cartography(this.terrain.bounds, this.terrain.height, map?.entry.scene ?? scene.mapName);
+    this.cartography.setAtlas(this.layers.atlas);
     this.cartography.setLampColor(this.lampHex);
     this.stage.scene.add(this.cartography.group);
   }
@@ -534,6 +539,7 @@ export class ReplayViewer {
       if (this.match?.scene.supplies.some(s => s.id === this.selected)) this.select(null);
     }
     if (key === "autoHideLabels") this.badges.autoHide = on;
+    if (key === "atlas") this.cartography?.setAtlas(on);
     if (key === "focus") {
       if (on && this.selected !== null) this.startFollowing(this.selected);
       if (!on) this.stopFollowing();
@@ -560,6 +566,7 @@ export class ReplayViewer {
     const projectionRow = html("label", "rv-option-row rv-projection-row");
     projectionRow.append(html("span", "rv-opt-label", "投影方式"), projection);
 
+    panel.append(layerOption("atlas", "背景大陆", this.options.optionsHost ? "vis-row" : ""));
     if (this.options.optionsHost) {
       for (const [key, label] of [["pads", "脚下光斑"], ["supplies", "显示补给"], ["trails", "近期轨迹"], ["shots", "射弹与开火"], ["focus", "聚焦并跟随选中单位"]] as const) {
         panel.append(layerOption(key, label, "vis-row"));
@@ -1052,7 +1059,11 @@ export class ReplayViewer {
       }
     }
     this.placeLabels(now / 1000);
-    this.keepFlickering();
+    const animate = !this.reducedMotion.matches;
+    const outside = this.cartography?.update(animate ? now / 1000 : 0, this.stage);
+    if (match && ((animate && outside) || this.units.flickering || this.badges.pulsing)) {
+      this.stage.requestAmbientFrame();
+    }
   }
 
   private drawAt(time: number, animationTime: number) {
@@ -1142,6 +1153,7 @@ export class ReplayViewer {
           const anchor = this.units.anchor(unit.id);
           if (anchor) { stage.focus.copy(anchor); stage.updateCamera(); }
         }
+        this.cartography?.update(animationTime ?? time, stage);
         stage.renderScene();
         ctx.save();
         ctx.setTransform(scale, 0, 0, scale, left, top);
@@ -1177,12 +1189,6 @@ export class ReplayViewer {
         ctx.restore();
       },
     };
-  }
-
-  /** 暂停时以约 15 fps 更新可见的林地或压制动画。 */
-  private keepFlickering() {
-    if (this.playing || this.flickerTimer || (!this.units.flickering && !this.badges.pulsing)) return;
-    this.flickerTimer = window.setTimeout(() => { this.flickerTimer = 0; this.stage.invalidate(); }, 66);
   }
 
   private lastUnitChange = 0;
@@ -1363,7 +1369,6 @@ export class ReplayViewer {
     this.closeExport?.();
     this.audio.dispose();
     this.loadToken++;
-    window.clearTimeout(this.flickerTimer);
     for (const d of this.disposers) d();
     this.stage.onFrame = this.stage.afterFrame = null;
     this.cartography?.group.removeFromParent();

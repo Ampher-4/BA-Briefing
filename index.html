@@ -8,7 +8,7 @@
     <title>BA-Briefing · 对局回放</title>
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
   </head>
-  <body data-lighting="blue">
+  <body data-lighting="dual">
     <!-- 顶部《皇牌空战：无限》简报功能栏（照搬 themes/ac7briefing 上栏样式，所有功能按钮集中于右上） -->
     <header class="hud upper bar" aria-label="功能栏">
       <div class="signal" aria-hidden="true">
@@ -242,6 +242,7 @@
                     <span class="vis-label">泛光</span>
                     <span class="vis-state" id="tune-bloom-state">开</span>
                   </label>
+                  <!-- local-optics -->
                   <div class="vis-children" id="branch-bloom">
                     <label class="vis-row vis-branch vis-slider">
                       <span>强度</span>
@@ -259,6 +260,7 @@
                       <output for="tune-bloom-threshold">0.56</output>
                     </label>
                   </div>
+                  <!-- /local-optics -->
                 </div>
 
                 <div class="vis-node">
@@ -267,6 +269,7 @@
                     <span class="vis-label">景深</span>
                     <span class="vis-state" id="tune-dof-state">开</span>
                   </label>
+                  <!-- local-optics -->
                   <div class="vis-children" id="branch-dof">
                     <label class="vis-row vis-branch vis-slider">
                       <span>虚化强度</span>
@@ -284,17 +287,19 @@
                       <output for="tune-dof-offset">0.00</output>
                     </label>
                   </div>
+                  <!-- /local-optics -->
                 </div>
 
                 <div class="vis-node">
                   <div class="vis-row vis-parent vis-mode-row">
                     <span class="vis-label">两侧灯效</span>
                     <div class="vis-seg" id="lighting-mode" role="group" aria-label="切换两侧灯光模式">
-                      <button type="button" data-mode="blue" aria-pressed="true">正常</button>
+                      <button type="button" data-mode="blue" aria-pressed="false">正常</button>
                       <button type="button" data-mode="red" aria-pressed="false">危机时刻</button>
-                      <button type="button" data-mode="dual" aria-pressed="false">双色</button>
+                      <button type="button" data-mode="dual" aria-pressed="true">双色</button>
                     </div>
                   </div>
+                  <!-- local-optics -->
                   <div class="vis-children" id="branch-lamps">
                     <label class="vis-row vis-branch vis-slider">
                       <span>总强度</span>
@@ -332,11 +337,14 @@
                       <output for="tune-lamp-pos-y">72%</output>
                     </label>
                   </div>
+                  <!-- /local-optics -->
                 </div>
 
+                <!-- local-optics -->
                 <div class="vis-footer-row">
                   <button class="tuning-reset" id="tune-reset" type="button">重置光学参数</button>
                 </div>
+                <!-- /local-optics -->
               </div>
             </details>
           </div>

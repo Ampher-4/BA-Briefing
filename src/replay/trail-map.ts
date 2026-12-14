@@ -27,6 +27,10 @@ export function mountTrailMap(viewer: ReplayViewer, theme: ReplayTheme, containe
   settingsToggle.className = "rv-trail-settings-toggle";
   container.append(settingsToggle);
   const projection = select("projection"), blur = input("blur"), opacity = input("opacity");
+  if (!import.meta.env.VITE_LOCAL_OPTICS) {
+    blur.type = "checkbox";
+    blur.nextElementSibling?.remove();
+  }
   const ammo = input("ammo"), light = input("light"), boxes = input("box"), names = input("name");
   const mode = select("colors"), drag = select("drag");
   const saved = previous.get(viewer);
@@ -82,9 +86,14 @@ export function mountTrailMap(viewer: ReplayViewer, theme: ReplayTheme, containe
 
     function applySettings() {
       stage.setProjection(projection.value as Projection);
-      stage.setDepthOfField(blur.valueAsNumber / 100);
+      if (import.meta.env.VITE_LOCAL_OPTICS) {
+        stage.setDepthOfField(blur.valueAsNumber / 100);
+        blur.parentElement!.querySelector("output")!.value = blur.value + "%";
+      } else {
+        stage.setPostTuning({ dof: { enabled: blur.checked } });
+      }
       light.disabled = !ammo.checked;
-      for (const slider of [blur, opacity, light]) slider.parentElement!.querySelector("output")!.value = slider.value + "%";
+      for (const slider of [opacity, light]) slider.parentElement!.querySelector("output")!.value = slider.value + "%";
       for (const { player, object } of layers.units) {
         const team = players.get(player)?.team;
         object.material.color.set((mode.value === "team" && team ? colors.teams[team] : styles.get(player)?.color) ?? theme.players.neutral);
@@ -102,7 +111,9 @@ export function mountTrailMap(viewer: ReplayViewer, theme: ReplayTheme, containe
     function syncView() {
       const view = viewer.stage.viewSnapshot();
       stage.focus.copy(view.focus); stage.yaw = view.yaw; stage.tilt = view.tilt; stage.span = view.span;
-      projection.value = view.projection; blur.value = String(Math.round(view.blur * 100));
+      projection.value = view.projection;
+      if (import.meta.env.VITE_LOCAL_OPTICS) blur.value = String(Math.round(view.blur * 100));
+      else blur.checked = viewer.stage.getPostTuning().dof.enabled;
       applySettings();
     }
 

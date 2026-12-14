@@ -28,6 +28,10 @@ BA-Briefing 的代码采用 MIT 许可（见 [LICENSE](LICENSE)）。下面列�
 
 地图资源由 BAX 的 `tools/replay-maps/`（`export_terrain.py`、`export_airbase.py`、`export_buildings.py`、`pack_maps.py`）生成，数据表由 BAX 的 `scripts/import-replay-tables.mjs`、`scripts/import-unit-variants.mjs` 生成，再用本仓库的 `scripts/sync-from-bax.mjs` 复制过来。
 
+## 区域底图
+
+`src/replay/baltic-coast.txt` 由 Natural Earth 1:10m 陆地、湖泊、陆地国界和一级行政区界裁剪简化而成。该数据属于公有领域。[Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/)
+
 ## BAX
 
 `src/replay/`（`unit-class.ts` 除外）复制自 BAX 的回放渲染器。`src/import/` 是 BAX 的 `crates/bax-engine/src/replay_scene.rs` 与 `variants.rs` 的 TypeScript 移植。BAX 采用 MIT 许可，版权声明为 `Copyright (c) 2026 BAX contributors`，许可条款与本项目的 LICENSE 相同。

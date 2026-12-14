@@ -9,7 +9,7 @@ import type { ReplayTheme } from "./replay/theme";
 import { buildAc7Cartography, type Ac7Cartography } from "./replay/ac7-cartography";
 
 export function mountMapPreview(dialog: HTMLDialogElement, theme: ReplayTheme, preferred: string | null,
-  signal: AbortSignal, onSelect: (slug: string) => void) {
+  signal: AbortSignal, onSelect: (slug: string) => void, showAtlas = false) {
   const get = <T extends HTMLElement>(id: string) => dialog.querySelector<T>("#" + id)!;
   const choice = get<HTMLSelectElement>("map-choice"), labels = get("map-labels"), status = get("map-status");
   const retry = get<HTMLButtonElement>("map-retry"), orbit = get<HTMLButtonElement>("map-orbit");
@@ -22,6 +22,11 @@ export function mountMapPreview(dialog: HTMLDialogElement, theme: ReplayTheme, p
   let loading = false;
   let anchors: { element: HTMLElement; point: Vector3 }[] = [];
   let overviewPoints: Vector3[] = [];
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  stage.onFrame = now => {
+    const visible = cartography?.update(reducedMotion.matches ? 0 : now / 1000, stage);
+    if (visible && !reducedMotion.matches) stage.requestAmbientFrame();
+  };
   stage.attachControls({ panOnDrag: type => type === "touch" && orbit.getAttribute("aria-pressed") !== "true" });
   stage.afterFrame = () => {
     for (const { point, element } of anchors) {
@@ -61,8 +66,10 @@ export function mountMapPreview(dialog: HTMLDialogElement, theme: ReplayTheme, p
   }
   function display(next: ReplayMap) {
     map = next;
+    stage.setMapExtent(next.terrain.bounds);
     stage.scene.add(next.terrain.root);
     cartography = buildAc7Cartography(next.terrain.bounds, next.terrain.height, next.entry.scene);
+    cartography.setAtlas(showAtlas);
     stage.scene.add(cartography.group);
     const objectives = next.info.objectives.filter(o => o.outline.length >= 3);
     zones.build(objectives.map(o => ({ id: o.uid, name: o.name, outline: o.outline })), next.terrain.height);

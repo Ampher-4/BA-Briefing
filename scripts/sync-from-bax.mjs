@@ -9,7 +9,10 @@ const bax = path.resolve(process.argv[2] ?? '../BAX');
 const here = path.resolve(import.meta.dirname, '..');
 
 const from = path.join(bax, 'src/replay'), to = path.join(here, 'src/replay');
-const webOnly = new Set(['unit-class.ts', 'stage-controls.ts']);
+const webOnly = new Set([
+  'unit-class.ts', 'stage-controls.ts',
+  'ac7-atlas.ts', 'ac7-cartography.ts', 'ac7-post.ts', 'baltic-coast.txt',
+]);
 // Merge files with web-specific controls or localization against their BAX ancestor.
 const mergedFiles = [
   'stage.ts', 'viewer.ts', 'viewer.css', 'trail-map.ts', 'trail-map.html', 'trail-map.css',
