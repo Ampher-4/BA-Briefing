@@ -1,0 +1,26 @@
+# 依赖与构建产物
+node_modules/
+dist/
+.vite/
+coverage/
+
+# 锁文件与自动生成/同步的静态数据
+package-lock.json
+public/arsenal/
+public/maps/
+public/showcase/
+public/downloads/
+src/import/tables.json
+src/import/variants.json
+src/import/status-limits.json
+src/i18n/replay-en.json
+
+# 上游 BAX 同步的渲染器目录（避免全量格式化引发同步合并冲突）
+src/replay/
+src/replay-soundbank/
+
+# 本机调试、临时与原型目录
+.local/
+themes/
+prototypes/
+tmp/

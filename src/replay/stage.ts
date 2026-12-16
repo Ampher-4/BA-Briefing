@@ -45,6 +45,8 @@ export class ReplayStage {
   span = 1400;
   minSpan = 120;
   maxSpan = 20000;
+  /** 运镜先于投影矩阵更新，保证本帧的地形和屏幕标记使用同一个镜头。 */
+  beforeFrame: ((now: number) => void) | null = null;
   /** 每帧渲染前调用，参数为 requestAnimationFrame 的时间戳。 */
   onFrame: ((now: number) => void) | null = null;
   /** 渲染后调用：屏幕标签、统计。 */
@@ -192,6 +194,7 @@ export class ReplayStage {
     }
     this.lastFrame = this.animating ? now : 0;
     const start = performance.now();
+    this.beforeFrame?.(now);
     this.updateCamera();
     this.onFrame?.(now);
     this.renderScene();

@@ -5,6 +5,8 @@ export default defineConfig(({ mode }) => {
   // Pages 由 GitHub Actions 构建。本机可用 npm run build -- --mode pages 验证同一界面。
   const localOptics = process.env.GITHUB_ACTIONS !== "true" && mode !== "pages";
   return {
+    // 解压库只在导入 Worker 中使用。提前预构建，避免第一次拖入时 Vite 刷新页面。
+    optimizeDeps: { include: ["fflate"] },
     define: { "import.meta.env.VITE_LOCAL_OPTICS": localOptics },
     plugins: [{
       name: "local-optics",

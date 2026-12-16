@@ -8,7 +8,7 @@ import "./viewer.css";
 import { ReplayAudio } from "./sound";
 import { soundEvents, type Cue } from "./sound-events";
 
-import { DataTexture, Mesh, RGBAFormat, SRGBColorSpace, Vector3, type Material } from "three";
+import { DataTexture, Mesh, RGBAFormat, Scene, SRGBColorSpace, Vector3, type Material } from "three";
 
 import { EffectLayer } from "./effects";
 import { findMap, loadMapIndex, loadReplayMap, matchZones, type MapEntry, type ReplayMap } from "./maps";
@@ -116,9 +116,11 @@ function percentOption(label: string, initial: number, onInput: (fraction: numbe
 export class ReplayViewer {
   readonly root: HTMLDivElement;
   readonly stage: ReplayStage;
+  /** 与地形分开，开场先展示测绘底图，再接入对局标记。 */
+  private readonly tacticalScene = new Scene();
   readonly layers: ViewerLayers = {
     pads: true, supplies: true, trails: true, shots: true, bullets: true, cover: true,
-    garrison: true, focus: true, captions: true, unitLabels: true, autoHideLabels: true, atlas: false,
+    garrison: true, focus: true, captions: true, unitLabels: true, autoHideLabels: true, atlas: true,
   };
   /** 观察者、选中单位或载入的对局变化时调用。 */
   onChange: (() => void) | null = null;
@@ -271,12 +273,13 @@ export class ReplayViewer {
     this.badges.autoHide = this.layers.autoHideLabels;
     this.mountOptions();
     const ratio = this.stage.pixelRatio;
-    this.units = new UnitLayer(this.stage.scene, this.theme, ratio);
-    this.trails = new TrailLayer(this.stage.scene, 60000);
-    this.projectiles = new ProjectileLayer(this.stage.scene, this.units.light, this.theme);
-    this.effects = new EffectLayer(this.stage.scene, this.theme, ratio);
-    this.zones = new ObjectiveLayer(this.stage.scene, this.theme);
-    this.supplies = new SupplyLayer(this.stage.scene);
+    this.stage.scene.add(this.tacticalScene);
+    this.units = new UnitLayer(this.tacticalScene, this.theme, ratio);
+    this.trails = new TrailLayer(this.tacticalScene, 60000);
+    this.projectiles = new ProjectileLayer(this.tacticalScene, this.units.light, this.theme);
+    this.effects = new EffectLayer(this.tacticalScene, this.theme, ratio);
+    this.zones = new ObjectiveLayer(this.tacticalScene, this.theme);
+    this.supplies = new SupplyLayer(this.tacticalScene);
 
     this.stage.onFrame = now => this.frame(now);
     this.stage.afterFrame = () => { this.updateTransport(); this.onFrameRender?.(); };
@@ -372,6 +375,18 @@ export class ReplayViewer {
   get time() { return this.t; }
   get observer() { return this.observerId; }
   get isPlaying() { return this.playing; }
+  get lowerPlate() { return this.cartography?.lowerPlate; }
+
+  setMapOnly(on: boolean) {
+    if (this.tacticalScene.visible === !on) return;
+    this.tacticalScene.visible = !on;
+    if (on) {
+      this.setPlaying(false);
+      this.terrain?.setGarrisons(new Map());
+      this.terrain?.sampleBuildings(this.t);
+    }
+    this.stage.invalidate();
+  }
 
   /** 载入一场对局。observer 为观察者的玩家编号，缺省或不在名单里时取第一名玩家。 */
   async load(file: SceneFile, observer: number | null = null) {
@@ -1030,6 +1045,11 @@ export class ReplayViewer {
 
   private frame(now: number) {
     if (this.trailContainer) return;
+    if (!this.tacticalScene.visible) {
+      this.terrain?.frame(this.stage.worldPerPixel);
+      this.cartography?.update(now / 1000, this.stage);
+      return;
+    }
     const match = this.match;
     if (this.playing && this.lastTick && match) {
       const from = this.t;

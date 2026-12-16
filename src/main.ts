@@ -8,6 +8,7 @@ import "./style.css";
 import { mountAc7Dossier } from "./ac7-dossier";
 import { mountAc7RangeOverlay } from "./ac7-range-overlay";
 import { mountAc7Hud } from "./ac7-ui";
+import { playBriefingIntro } from "./ac7-intro";
 import { importReplay } from "./import";
 import { mountLegendEditor } from "./legend-editor";
 import { ac7Theme, clock, ReplayViewer, type SceneFile } from "./replay";
@@ -199,6 +200,7 @@ const dockToast = $("dock-toast");
 const foldOperation = $<HTMLDetailsElement>("fold-operation");
 let busy = false;
 let loadingShowcase = false;
+let finishIntro: (() => void) | undefined;
 
 quickImport.onclick = () => { if (!busy) fileInput.click(); };
 
@@ -240,6 +242,7 @@ async function openShowcase() {
 
 async function open(source: File | SceneFile) {
   if (busy) return;
+  finishIntro?.();
   const importing = source instanceof File;
   if (importing) {
     if (mapDialog.open) { deferredShowcase = false; resumeMapReplay = null; mapDialog.close(); }
@@ -295,6 +298,12 @@ async function open(source: File | SceneFile) {
       }
     }
     showMatch(scene, fileLabel, ms);
+    const customPreview = soundPreview || labelPreview || radarPreview
+      || previewParams.has("supply-preview") || previewParams.has("terrain-preview");
+    if (importing || (!customPreview && !galleryOpen && !mapDialog.open)) {
+      // 自然结束和跳过后都释放闭包，避免关掉大陆后仍持有海岸纹理。
+      finishIntro = playBriefingIntro(viewer, () => { finishIntro = undefined; });
+    }
     const generation = await loading;
     if (generation !== undefined && (importing || !showcaseDownload.signal.aborted)) {
       const tools = await production;

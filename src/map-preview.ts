@@ -9,7 +9,7 @@ import type { ReplayTheme } from "./replay/theme";
 import { buildAc7Cartography, type Ac7Cartography } from "./replay/ac7-cartography";
 
 export function mountMapPreview(dialog: HTMLDialogElement, theme: ReplayTheme, preferred: string | null,
-  signal: AbortSignal, onSelect: (slug: string) => void, showAtlas = false) {
+  signal: AbortSignal, onSelect: (slug: string) => void, showAtlas = true) {
   const get = <T extends HTMLElement>(id: string) => dialog.querySelector<T>("#" + id)!;
   const choice = get<HTMLSelectElement>("map-choice"), labels = get("map-labels"), status = get("map-status");
   const retry = get<HTMLButtonElement>("map-retry"), orbit = get<HTMLButtonElement>("map-orbit");

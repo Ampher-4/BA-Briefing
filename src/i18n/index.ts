@@ -10,12 +10,18 @@ export const localeStorageKey = "ba-briefing.locale";
 
 function supported(value: string | null): Locale | undefined {
   switch (value?.toLowerCase().split("-")[0]) {
-    case "zh": return "zh-CN";
-    case "en": return "en";
+    case "zh":
+      return "zh-CN";
+    case "en":
+      return "en";
   }
 }
 
-export function resolveLocale(url: string | null, saved: string | null, languages: readonly string[]): Locale {
+export function resolveLocale(
+  url: string | null,
+  saved: string | null,
+  languages: readonly string[],
+): Locale {
   return supported(url) ?? supported(saved) ?? languages.map(supported).find(Boolean) ?? "en";
 }
 
@@ -31,7 +37,9 @@ export function setLocale(locale: Locale) {
 
 export function onLocaleChange(refresh: () => void) {
   listeners.add(refresh);
-  return () => { listeners.delete(refresh); };
+  return () => {
+    listeners.delete(refresh);
+  };
 }
 
 export function isMessage(source: string): source is Message {
@@ -41,14 +49,23 @@ export function isMessage(source: string): source is Message {
 // Source-language keys keep the shared renderer's original wording as the fallback.
 export function t(source: Message, ...args: Argument[]): string {
   const message = current === "en" ? english[source] : source;
-  return args.length ? message.replace(/\{(\d+)\}/g, (_, index: string) => String(args[Number(index)])) : message;
+  return args.length
+    ? message.replace(/\{(\d+)\}/g, (_, index: string) => String(args[Number(index)]))
+    : message;
 }
 
 /** Serializable across the import worker boundary. Format when the UI reads the error. */
 export class MessageError extends Error {
-  constructor(readonly source: Message, readonly args: Argument[] = []) { super(); }
-  get message() { return t(this.source, ...this.args); }
+  constructor(
+    readonly source: Message,
+    readonly args: Argument[] = [],
+  ) {
+    super();
+  }
+  get message() {
+    return t(this.source, ...this.args);
+  }
 }
 
 /** For authored metadata such as model parts or theme names. */
-export const label = (source: string) => isMessage(source) ? t(source) : source;
+export const label = (source: string) => (isMessage(source) ? t(source) : source);

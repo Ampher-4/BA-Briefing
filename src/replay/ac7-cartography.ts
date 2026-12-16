@@ -385,6 +385,12 @@ function buildRulerLabels(group: Group, bounds: Bounds, spec: GridSpec, frameY: 
 
 export interface Ac7Cartography {
   group: Group;
+  /** 开场借用底图的线段和海岸纹理，只读，资源仍由测绘层持有。 */
+  readonly lowerPlate: {
+    y: number;
+    lines: BufferGeometry[];
+    geography?: NonNullable<ReturnType<typeof buildAtlas>>["geography"];
+  };
   setAtlas(enabled: boolean): void;
   update(seconds: number, stage: ReplayStage): boolean;
   setLampColor(hex: number): void;
@@ -522,7 +528,7 @@ export function buildAc7Cartography(bounds: Bounds, heightAt: (x: number, z: num
     x0b, frameY, z1b, x1b, frameY, z1b,
     x0b, frameY, z0b, x0b, frameY, z1b,
   ];
-  addLineSegments(group, frameLines, 0x9cd8f5, 0.66, 0.7);
+  const border = addLineSegments(group, frameLines, 0x9cd8f5, 0.66, 0.7);
 
   const ticks: number[] = [];
   const tickCountX = spec.cols * 10;
@@ -599,12 +605,16 @@ export function buildAc7Cartography(bounds: Bounds, heightAt: (x: number, z: num
   buildRulerLabels(group, bounds, spec, frameY);
 
   // 6. 三维双级矢量等高线（普通钢青 + 主等高线 HDR 发光青）
-  addLineSegments(group, contours.minor, 0x5da2bf, 0.48, 0.6);
+  const minor = addLineSegments(group, contours.minor, 0x5da2bf, 0.48, 0.6);
   const indexCyan = new Color().setRGB(0.22, 1.05, 2.15);
-  addLineSegments(group, contours.major, indexCyan, 0.72, 0.75);
+  const major = addLineSegments(group, contours.major, indexCyan, 0.72, 0.75);
+  const lines = [border, minor, major].flatMap(line => line ? [line.geometry] : []);
 
   return {
     group,
+    get lowerPlate() {
+      return { y: baseY - atlasSeparation * s, lines, geography: atlas?.geography };
+    },
     setAtlas,
     update(seconds, stage) {
       if (!atlas) return false;

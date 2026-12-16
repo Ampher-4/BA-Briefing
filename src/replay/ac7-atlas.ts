@@ -290,5 +290,5 @@ export function buildAtlas(spec: GridSpec, baseY: number, name: string, relief: 
     labels.material.dispose();
     ghost.material.dispose();
   }
-  return { group, update, dispose };
+  return { group, update, dispose, geography: { texture, side, halfMap } };
 }

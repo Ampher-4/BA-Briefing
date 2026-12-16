@@ -1,0 +1,89 @@
+.intro-readout {
+  position: absolute;
+  z-index: 5;
+  top: 18vh;
+  left: 19vw;
+  color: #a5d9f2;
+  text-shadow: 0 0 6px #55bfff;
+  font: 500 clamp(8px, .58vw, 11px)/1.22 var(--mono);
+  letter-spacing: .035em;
+  pointer-events: none;
+  white-space: pre;
+  text-transform: uppercase;
+}
+.intro-rail {
+  position: relative;
+  padding-left: 5px;
+  width: max-content;
+  margin-top: .55em;
+}
+.intro-rail:nth-child(1) { margin: 0 0 0 12px; }
+.intro-rail:nth-child(2) { margin-left: 5px; }
+.intro-rail:nth-child(4) { margin-left: 2px; }
+.intro-rail:nth-child(5) { margin-left: 8px; }
+.intro-rail i {
+  position: absolute;
+  left: 0;
+  top: -100vh;
+  height: 200vh;
+  width: 1px;
+  transform-origin: center;
+  background: rgba(190, 223, 255, .23);
+}
+.intro-rail:nth-child(odd) i { background: rgba(190, 223, 255, .4); }
+.intro-readout span {
+  display: block;
+  width: max-content;
+  max-width: min(60vw, 30ch);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.intro-rail:first-child span:first-of-type {
+  color: #e3f7ff;
+  font-weight: 700;
+  letter-spacing: .115em;
+}
+.intro-rail:nth-child(3) span {
+  width: 16ch;
+  background: linear-gradient(90deg, #92dfed, #52aaff44) right center / 8ch 3px no-repeat;
+}
+.intro-rail:last-child { color: #deffff; }
+
+/* 保持菜单的内容宽度与纵向裁切，横向为入场中的控件留出一个屏宽。 */
+.left-dock.intro-arrival {
+  width: calc(var(--dock-width) + 100vw);
+  padding-right: calc(100vw + 4px);
+}
+
+.intro-beam {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  bottom: 50%;
+  width: 1px;
+  height: 100%;
+  transform-origin: bottom;
+  background: linear-gradient(transparent, #8bd4ff 22%, #e6ffff);
+  box-shadow: 0 0 5px #67afffcc, 0 0 14px #4e91ff;
+  pointer-events: none;
+}
+
+.intro-skip {
+  position: fixed;
+  right: var(--edge-inset-x);
+  bottom: max(3vh, env(safe-area-inset-bottom));
+  z-index: 100;
+  padding: 10px 12px;
+  color: #adcede;
+  font: 500 11px var(--mono);
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+.intro-skip::after { content: "  »"; color: var(--accent); }
+.intro-skip:hover, .intro-skip:focus-visible {
+  opacity: 1 !important;
+  color: white;
+  background: var(--surface);
+  outline: 1px solid var(--accent);
+}
